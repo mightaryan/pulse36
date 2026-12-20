@@ -31,6 +31,11 @@ let state: CrawlerStatus = {
   isCrawling: false,
 };
 
+const BACKUP_API_COOLDOWN_MS = 3 * 60 * 60 * 1000; // Poll backup SerpApi / JSearch / Adzuna every 3h to protect quota
+const BACKUP_HUBS = ['India', 'Bengaluru', 'Pune', 'Hyderabad', 'Delhi NCR', 'Mumbai'];
+let lastBackupApiCrawlAt = 0;
+let backupHubCursor = 0;
+
 let expiredPurgedTotal = 0;
 let scamBlockedTotal = 0;
 let activeCrawlPromise: Promise<void> | null = null;
@@ -124,7 +129,7 @@ function purgeExpired(now: number): void {
   }
 }
 
-export async function runCrawlCycle(): Promise<void> {
+export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
   if (activeCrawlPromise) return activeCrawlPromise;
 
   state = { ...state, isCrawling: true };
@@ -159,15 +164,24 @@ export async function runCrawlCycle(): Promise<void> {
       });
 
       const keys = getRuntimeApiKeys();
+      const shouldPollBackup =
+        forceBackupRefresh || lastBackupApiCrawlAt === 0 || now - lastBackupApiCrawlAt >= BACKUP_API_COOLDOWN_MS;
       const apiTasks: Array<Promise<ProviderResult>> = [];
-      if (keys.rapidApiKey?.trim()) {
-        apiTasks.push(fetchFromJSearch({ city: 'India', query: '', now }, keys.rapidApiKey.trim()));
-      }
-      if (keys.serpApiKey?.trim()) {
-        apiTasks.push(fetchFromSerpApi({ city: 'India', query: '', now }, keys.serpApiKey.trim()));
-      }
-      if (keys.adzunaAppId?.trim() && keys.adzunaAppKey?.trim()) {
-        apiTasks.push(fetchFromAdzuna({ city: 'India', query: '', now }, keys.adzunaAppId.trim(), keys.adzunaAppKey.trim()));
+      if (shouldPollBackup) {
+        const targetCity = BACKUP_HUBS[backupHubCursor % BACKUP_HUBS.length];
+        backupHubCursor += 1;
+        if (keys.rapidApiKey?.trim()) {
+          apiTasks.push(fetchFromJSearch({ city: targetCity, query: '', now }, keys.rapidApiKey.trim()));
+        }
+        if (keys.serpApiKey?.trim()) {
+          apiTasks.push(fetchFromSerpApi({ city: targetCity, query: '', now }, keys.serpApiKey.trim()));
+        }
+        if (keys.adzunaAppId?.trim() && keys.adzunaAppKey?.trim()) {
+          apiTasks.push(fetchFromAdzuna({ city: targetCity, query: '', now }, keys.adzunaAppId.trim(), keys.adzunaAppKey.trim()));
+        }
+        if (apiTasks.length > 0) {
+          lastBackupApiCrawlAt = now;
+        }
       }
 
       const apiPromise = Promise.all(apiTasks).then(async (results) => {

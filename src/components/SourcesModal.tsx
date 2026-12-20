@@ -62,7 +62,13 @@ interface SourcesModalProps {
   onKeysSaved: () => void;
 }
 
-type ModalTab = 'overview' | 'apis' | 'custom';
+type ModalTab = 'overview' | 'openapi' | 'apis' | 'custom';
+
+interface OpenApiV1Engines {
+  openSourceLicense: string;
+  totalActiveJobs: number;
+  countsByPlatform: Record<string, number>;
+}
 
 const PLATFORM_OPTIONS: Array<{ value: '' | JobPlatform; label: string }> = [
   { value: '', label: 'Auto-detect from URL / site column' },
@@ -90,6 +96,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
 
   // Custom Engine Stats & Feeds
   const [engineStats, setEngineStats] = useState<CustomEngineStatsResponse | null>(null);
+  const [openApiStats, setOpenApiStats] = useState<OpenApiV1Engines | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
   const [statsError, setStatsError] = useState<string | null>(null);
   const [feedUrl, setFeedUrl] = useState('');
@@ -123,6 +130,12 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
       }
       const data = (await res.json()) as CustomEngineStatsResponse;
       setEngineStats(data);
+      fetch('/api/v1/engines', { cache: 'no-store' })
+        .then((r) => (r.ok && !isStaticHostResponse(r) ? r.json() : null))
+        .then((d: OpenApiV1Engines | null) => {
+          if (d) setOpenApiStats(d);
+        })
+        .catch(() => {});
     } catch {
       setEngineStats(getClientFallbackEngineStats());
     } finally {
@@ -307,10 +320,17 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
           </button>
           <button
             type="button"
+            className={`strip-pill ${activeTab === 'openapi' ? 'active' : ''}`}
+            onClick={() => setActiveTab('openapi')}
+          >
+            Open-Source API v1
+          </button>
+          <button
+            type="button"
             className={`strip-pill ${activeTab === 'apis' ? 'active' : ''}`}
             onClick={() => setActiveTab('apis')}
           >
-            Optional Partner APIs (Naukri / Glassdoor / Indeed)
+            Backup APIs (Naukri / Glassdoor)
           </button>
           <button
             type="button"
@@ -433,7 +453,73 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
           </div>
         )}
 
-        {/* TAB 2: PARTNER SEARCH APIS */}
+        {/* TAB 2: OPEN-SOURCE API V1 */}
+        {activeTab === 'openapi' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 12,
+                border: '1px solid rgba(56, 189, 248, 0.28)',
+                background: 'rgba(56, 189, 248, 0.06)',
+                fontSize: '0.76rem',
+                color: '#bae6fd',
+                lineHeight: 1.45,
+              }}
+            >
+              <strong>MIT Open-Source Jobs API (`/api/v1`)</strong> — Self-hosted REST + OpenAPI 3.1 endpoints combining LinkedIn India, Shine.com, 227+ ATS career portals, open remote feeds, and configured SerpApi/JSearch backup engines.
+            </div>
+
+            {openApiStats && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {Object.entries(openApiStats.countsByPlatform).map(([plat, cnt]) => (
+                  <span key={plat} className="ttl-pill ttl-safe">
+                    {plat}: {cnt}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gap: 8 }}>
+              {[
+                { label: 'All <36h Verified Jobs', path: '/api/v1/jobs?city=All%20India&limit=50' },
+                { label: 'LinkedIn India Feed', path: '/api/v1/jobs/platform/linkedin' },
+                { label: 'Naukri Backup Feed', path: '/api/v1/jobs/platform/naukri' },
+                { label: 'Glassdoor Backup Feed', path: '/api/v1/jobs/platform/glassdoor' },
+                { label: 'Direct ATS Career Portals', path: '/api/v1/jobs/platform/direct-ats' },
+                { label: 'Live Engine Metrics', path: '/api/v1/engines' },
+                { label: 'OpenAPI 3.1 Specification', path: '/api/v1/openapi.json' },
+              ].map((ep) => (
+                <a
+                  key={ep.path}
+                  href={ep.path}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(148,163,184,0.16)',
+                    background: 'rgba(255,255,255,0.03)',
+                    color: 'var(--ink-primary)',
+                    textDecoration: 'none',
+                    fontSize: '0.78rem',
+                  }}
+                >
+                  <span style={{ fontWeight: 700 }}>{ep.label}</span>
+                  <code className="mono" style={{ fontSize: '0.72rem', color: '#38bdf8' }}>
+                    GET {ep.path}
+                  </code>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: PARTNER SEARCH APIS */}
         {activeTab === 'apis' && (
           <form onSubmit={handleSaveKeys} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
             <div style={{ fontSize: '0.77rem', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>

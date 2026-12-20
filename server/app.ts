@@ -19,6 +19,7 @@ import {
 } from './customEngine.ts';
 import { DEPARTMENTS } from './departments.ts';
 import { buildSourceStatusList, queryFreshJobs } from './jobService.ts';
+import { createOpenApiRouter } from './openApiRouter.ts';
 import type { RuntimeApiKeys } from './providers/types.ts';
 import { analyzeResumeText, extractResumeText } from './resumeParser.ts';
 import type { CompanyCategory, DepartmentId, JobPlatform, ResumeProfile } from './types.ts';
@@ -42,6 +43,7 @@ export function createApp() {
   app.use(express.json({ limit: '5mb' }));
 
   configureCrawlerKeyProvider(getActiveKeys);
+  app.use('/api/v1', createOpenApiRouter(getActiveKeys));
 
   // Memory-only upload: zero resume files persisted on disk, zero sign-in required
   const upload = multer({
@@ -115,7 +117,7 @@ export function createApp() {
       engineStats.partnerApis.joobleConfigured ||
       engineStats.partnerApis.careerjetConfigured
     ) {
-      void runCrawlCycle();
+      void runCrawlCycle(true);
     }
 
     res.json({

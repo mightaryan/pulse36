@@ -29,7 +29,17 @@ For local hot-reload development (API on `:3001` + Vite frontend):
 npm run dev
 ```
 
-Copy `.env.example` to `.env` if you want to configure optional partner API keys.
+Copy `.env.example` to `.env` if you want to configure optional backup partner API keys (`SERPAPI_KEY`, `RAPIDAPI_KEY`, `JOOBLE_API_KEY`, `CAREERJET_AFFID`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`). Never commit `.env` to version control.
+
+## Open-Source REST API (`MIT` License)
+Pulse36 exposes its own MIT-licensed public REST API at `/api/v1`:
+- `GET /api/v1/health` — live API status, engine totals, backup configuration flags
+- `GET /api/v1/jobs?city=Pune&platform=all&q=react&sort=oldest&limit=100` — query fresh `<36h` jobs
+- `GET /api/v1/jobs/platform/:platform` — direct JSON feed by platform (`linkedin`, `naukri`, `glassdoor`, `indeed`, `shine`, `direct-ats`, `y-combinator`, `arbeitnow`, `jobicy`, `remotive`, `remoteok`, `himalayas`)
+- `GET /api/v1/engines` — per-platform live counts and crawler telemetry
+- `GET /api/v1/companies` — 808 curated Product, Service & Startup companies
+- `GET /api/v1/cities` — supported Indian metro & remote hubs
+- `GET /api/v1/openapi.json` — OpenAPI 3.1.0 specification
 
 ## Production Deployment Modes
 - **Vercel (Full Serverless Backend + CDN):** Included `vercel.json` and `api/index.ts` automatically route `/api/*` to Express serverless functions (`LinkedIn India`, `Shine.com`, `227` ATS boards, Resume PDF/DOCX parsing, Custom Feeds).

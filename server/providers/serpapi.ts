@@ -1,6 +1,7 @@
 import { getQueryCityName, matchIndianCity } from '../cities.ts';
-import { classifyCompanyCategory } from '../companyRegistry.ts';
+import { matchSettledCompany } from '../companyRegistry.ts';
 import { classifyDepartment, extractSkillsFromText } from '../departments.ts';
+import { checkUrlStructure } from '../linkScanner.ts';
 import { verifyJobAuthenticity } from '../scamGuard.ts';
 import type { JobPlatform, JobPosting } from '../types.ts';
 import { THIRTY_SIX_HOURS_MS, type ProviderFetchParams, type ProviderResult } from './types.ts';
@@ -27,13 +28,42 @@ function parseRelativePostedTime(text: string | undefined, now: number): number 
   return null;
 }
 
-function normalizePlatform(via: string | undefined): JobPlatform {
-  const lower = (via || '').toLowerCase();
-  if (lower.includes('linkedin')) return 'LinkedIn';
+function normalizePlatform(label: string | undefined, url = ''): JobPlatform {
+  const lower = `${label || ''} ${url}`.toLowerCase();
   if (lower.includes('naukri')) return 'Naukri';
   if (lower.includes('glassdoor')) return 'Glassdoor';
   if (lower.includes('indeed')) return 'Indeed';
+  if (lower.includes('linkedin')) return 'LinkedIn';
+  if (lower.includes('shine')) return 'Shine';
   return 'Direct ATS';
+}
+
+function selectBestApplyOption(
+  via: string | undefined,
+  options: Array<{ title?: string; link?: string }> | undefined
+): { applyUrl: string; platform: JobPlatform } {
+  const list = (options || []).filter((o) => o.link && checkUrlStructure(o.link.trim()).isDirectPost);
+  const preferredOrder: JobPlatform[] = ['Naukri', 'Glassdoor', 'Indeed', 'LinkedIn', 'Shine'];
+
+  for (const target of preferredOrder) {
+    const hit = list.find((o) => normalizePlatform(o.title, o.link) === target);
+    if (hit?.link) {
+      return { applyUrl: hit.link.trim(), platform: target };
+    }
+  }
+
+  if (list[0]?.link) {
+    return {
+      applyUrl: list[0].link.trim(),
+      platform: normalizePlatform(via || list[0].title, list[0].link),
+    };
+  }
+
+  const rawFirst = options?.[0]?.link?.trim() || '';
+  return {
+    applyUrl: rawFirst,
+    platform: normalizePlatform(via || options?.[0]?.title, rawFirst),
+  };
 }
 
 export async function fetchFromSerpApi(
@@ -43,7 +73,7 @@ export async function fetchFromSerpApi(
   const cityQuery = getQueryCityName(params.city);
   const url = new URL('https://serpapi.com/search.json');
   url.searchParams.set('engine', 'google_jobs');
-  url.searchParams.set('q', params.query?.trim() || 'jobs');
+  url.searchParams.set('q', params.query?.trim() || 'software engineer');
   url.searchParams.set('location', `${cityQuery}, India`);
   url.searchParams.set('hl', 'en');
   url.searchParams.set('gl', 'in');
@@ -51,7 +81,7 @@ export async function fetchFromSerpApi(
   url.searchParams.set('api_key', apiKey);
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
+  const timer = setTimeout(() => controller.abort(), 20000);
 
   try {
     const res = await fetch(url, { signal: controller.signal });
@@ -84,19 +114,23 @@ export async function fetchFromSerpApi(
       }
 
       const title = (row.title || '').trim();
-      const company = (row.company_name || '').trim();
+      const rawCompany = (row.company_name || '').trim();
+      const settled = matchSettledCompany(rawCompany);
+      if (!settled) continue;
+
       const description = (row.description || '').trim();
-      const applyUrl = row.apply_options?.[0]?.link?.trim() || '';
-      const platform = normalizePlatform(row.via || row.apply_options?.[0]?.title);
+      const { applyUrl, platform } = selectBestApplyOption(row.via, row.apply_options);
       const rawLocation = (row.location || `${params.city}, India`).trim();
-      const matchedCity = matchIndianCity(rawLocation) || params.city;
+      const fallbackCity = params.city === 'India' || params.city === 'All India' ? 'Remote (India)' : params.city;
+      const matchedCity = matchIndianCity(rawLocation) || fallbackCity;
 
       const authenticity = verifyJobAuthenticity({
         title,
-        company,
+        company: settled.name,
         description,
         applyUrl,
         platform,
+        companyDomain: settled.domain,
       });
 
       if (!authenticity.verified) {
@@ -105,10 +139,12 @@ export async function fetchFromSerpApi(
       }
 
       jobs.push({
-        id: `serpapi:${row.job_id || `${company}-${title}-${postedAt}`}`,
+        id: `serpapi:${row.job_id || `${settled.name}-${title}-${postedAt}`}`,
         title,
-        company,
-        companyCategory: classifyCompanyCategory(company),
+        company: settled.name,
+        companyDomain: settled.domain,
+        companyCategory: settled.category,
+        careerPageUrl: settled.careerUrl,
         city: matchedCity,
         rawLocation,
         department: classifyDepartment(title, description),

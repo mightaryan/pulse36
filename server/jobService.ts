@@ -3,10 +3,7 @@ import { getCrawlerSnapshot } from './crawler.ts';
 import { buildJdSummary } from './jdSummarizer.ts';
 import { canonicalizeApplyUrl, checkUrlStructure } from './linkScanner.ts';
 import { scoreJobAgainstResume } from './resumeParser.ts';
-import { fetchFromAdzuna } from './providers/adzuna.ts';
-import { fetchFromJSearch } from './providers/jsearch.ts';
-import { fetchFromSerpApi } from './providers/serpapi.ts';
-import { THIRTY_SIX_HOURS_MS, TTL_HOURS, type ProviderResult, type RuntimeApiKeys } from './providers/types.ts';
+import { THIRTY_SIX_HOURS_MS, TTL_HOURS, type RuntimeApiKeys } from './providers/types.ts';
 import type {
   CompanyCategory,
   DepartmentId,
@@ -151,37 +148,10 @@ export async function queryFreshJobs(input: QueryJobsInput): Promise<JobsRespons
   const { keys } = input;
   const includeRemote = input.includeRemote !== false;
 
-  const hasJSearch = Boolean(keys.rapidApiKey?.trim());
-  const hasSerpApi = Boolean(keys.serpApiKey?.trim());
-  const hasAdzuna = Boolean(keys.adzunaAppId?.trim() && keys.adzunaAppKey?.trim());
-
   const crawlSnap = await getCrawlerSnapshot();
-
-  const extraTasks: Array<Promise<ProviderResult>> = [];
-  if (hasJSearch) {
-    extraTasks.push(
-      fetchFromJSearch({ city: input.city === 'All India' ? 'India' : input.city, query: input.query, now }, keys.rapidApiKey!)
-    );
-  }
-  if (hasSerpApi) {
-    extraTasks.push(
-      fetchFromSerpApi({ city: input.city === 'All India' ? 'India' : input.city, query: input.query, now }, keys.serpApiKey!)
-    );
-  }
-  if (hasAdzuna) {
-    extraTasks.push(
-      fetchFromAdzuna(
-        { city: input.city === 'All India' ? 'India' : input.city, query: input.query, now },
-        keys.adzunaAppId!,
-        keys.adzunaAppKey!
-      )
-    );
-  }
-
-  const extraResults = await Promise.all(extraTasks);
-  const allRawJobs: JobPosting[] = [...crawlSnap.jobs, ...extraResults.flatMap((r) => r.jobs)];
-  let expiredPurged = crawlSnap.expiredPurged + extraResults.reduce((acc, r) => acc + r.expiredSkipped, 0);
-  let scamBlocked = crawlSnap.scamBlocked + extraResults.reduce((acc, r) => acc + r.scamBlocked, 0);
+  const allRawJobs: JobPosting[] = [...crawlSnap.jobs];
+  let expiredPurged = crawlSnap.expiredPurged;
+  let scamBlocked = crawlSnap.scamBlocked;
 
   const deduped = dedupeJobs(allRawJobs);
   const freshOnly: JobPosting[] = [];
