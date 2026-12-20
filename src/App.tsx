@@ -368,7 +368,7 @@ export default function App() {
           <span className="crawler-pill" title="All engines and custom feeds crawl automatically every hour">
             <span className="pulse-dot" />
             <span className="mono">
-              {response?.crawler.isCrawling ? 'Syncing Engines…' : `Auto Hourly · ${nextCrawlMin}m`}
+              {response?.crawler.isCrawling ? 'Autopilot Syncing…' : `Autopilot Hourly · ${nextCrawlMin}m`}
             </span>
           </span>
         </div>
@@ -402,7 +402,7 @@ export default function App() {
             Fresh Verified Jobs. Last 36 Hours.
           </h1>
           <p className="hero-sub">
-            Just better search — auto-crawled every hour; every job vanishes cleanly 36h after original post.
+            Just better search — full autopilot: crawls every hour and vanishes every job 36h after original post.
           </p>
         </div>
 

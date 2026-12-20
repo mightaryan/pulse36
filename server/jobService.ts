@@ -73,21 +73,21 @@ export async function buildSourceStatusList(keys: RuntimeApiKeys = {}): Promise<
   const sources: SourceStatus[] = [
     {
       id: 'ats-crawler',
-      name: `Hourly Career Crawler (${liveAtsCount} Open Settled-Company ATS Portals)`,
+      name: `Autopilot ATS Crawler (${liveAtsCount} Open Settled-Company Career Portals)`,
       configured: true,
       kind: 'ats',
-      note: 'Greenhouse, Lever, Ashby, SmartRecruiters & Workable direct career portals refreshed every hour',
+      note: 'Greenhouse, Lever, Ashby & SmartRecruiters direct company career portals auto-crawled every hour',
     },
     {
       id: 'indian-portals',
-      name: 'LinkedIn India · Shine.com (>40M Userbase Portals)',
+      name: 'LinkedIn India · Shine.com (Autopilot Hourly)',
       configured: true,
       kind: 'portal',
-      note: 'City-by-city public job indexing across Pune, Delhi NCR, Hyderabad, Lucknow, Bengaluru, Mumbai & Chennai (settled companies, <=36h)',
+      note: 'National India & metro public feeds auto-polled every hour across all major Indian hubs (settled companies, <=36h)',
     },
     {
       id: 'yc-hn',
-      name: 'Y Combinator Startup Jobs',
+      name: 'Y Combinator Startup Jobs (Autopilot)',
       configured: true,
       kind: 'portal',
       note: 'Live YC startup openings with direct apply links (<=36h)',
@@ -97,21 +97,21 @@ export async function buildSourceStatusList(keys: RuntimeApiKeys = {}): Promise<
       name: 'RemoteOK · WeWorkRemotely · Remotive · Himalayas · Jobicy · Arbeitnow',
       configured: true,
       kind: 'portal',
-      note: 'Filtered strictly to popular & settled companies in our 800+ registry (<=36h)',
-    },
-    {
-      id: 'custom-engine-feeds',
-      name: `Pulse36 Custom Feed & Batch Engine (${customStats.customFeedCount} RSS/JSON Feeds · ${customStats.totalCustomImportedAccepted} Imported)`,
-      configured: customStats.customFeedCount > 0 || customStats.totalCustomImportedAccepted > 0,
-      kind: 'aggregator',
-      note: 'Custom public RSS/Atom/JSON/Schema.org feeds + one-click CSV/JSON importer (JobSpy export compatible, <=36h)',
+      note: 'Auto-filtered strictly to popular & settled companies in our 800+ registry (<=36h)',
     },
     {
       id: 'naukri-glassdoor-indeed-bridge',
-      name: 'Naukri · Glassdoor · Indeed Bridge (JSearch / SerpApi / Jooble / Careerjet)',
+      name: 'Naukri · Glassdoor · Indeed Sanctioned Bridge (Partner APIs)',
       configured: customStats.bridgeConfigured,
       kind: 'aggregator',
-      note: 'Naukri/Glassdoor/Indeed block unauthenticated server scraping (403/private shell); connect JSearch, SerpApi, Jooble, Careerjet or use Batch Import',
+      note: 'Naukri/Glassdoor/Indeed block direct scraping (403/private API); save JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic hourly sweeps',
+    },
+    {
+      id: 'custom-engine-feeds',
+      name: `Custom Public RSS / JSON Feeds (${customStats.customFeedCount} Subscribed)`,
+      configured: customStats.customFeedCount > 0 || customStats.totalCustomImportedAccepted > 0,
+      kind: 'aggregator',
+      note: 'Optional public RSS/Atom/JSON feeds auto-polled every hour alongside the core engines',
     },
   ];
 

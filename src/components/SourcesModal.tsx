@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
-  Database,
   FileUp,
   KeyRound,
   Link2,
@@ -62,7 +61,7 @@ interface SourcesModalProps {
   onKeysSaved: () => void;
 }
 
-type ModalTab = 'overview' | 'custom' | 'apis';
+type ModalTab = 'overview' | 'apis' | 'custom';
 
 const PLATFORM_OPTIONS: Array<{ value: '' | JobPlatform; label: string }> = [
   { value: '', label: 'Auto-detect from URL / site column' },
@@ -97,10 +96,9 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
   const [feedPlatform, setFeedPlatform] = useState<JobPlatform>('Custom Feed');
   const [feedOnlySettled, setFeedOnlySettled] = useState(true);
   const [addingFeed, setAddingFeed] = useState(false);
-  const [syncingFeeds, setSyncingFeeds] = useState(false);
   const [feedFeedback, setFeedFeedback] = useState<{ text: string; isError?: boolean } | null>(null);
 
-  // Batch JSON / CSV Importer
+  // Optional CSV/JSON Export Bridge
   const [importPayload, setImportPayload] = useState('');
   const [importPlatform, setImportPlatform] = useState<'' | JobPlatform>('');
   const [importOnlySettled, setImportOnlySettled] = useState(true);
@@ -115,13 +113,13 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
     try {
       const res = await fetch('/api/engines/custom', { cache: 'no-store' });
       if (!res.ok) {
-        setStatsError(`Unable to load live engine status (HTTP ${res.status}).`);
+        setStatsError(`Unable to load engine status (HTTP ${res.status}).`);
         return;
       }
       const data = (await res.json()) as CustomEngineStatsResponse;
       setEngineStats(data);
     } catch {
-      setStatsError('Could not connect to Pulse36 API to read live engines.');
+      setStatsError('Could not connect to Pulse36 API.');
     } finally {
       setLoadingStats(false);
     }
@@ -153,7 +151,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
         }),
       });
       if (!res.ok) throw new Error('Failed to save partner API credentials');
-      setApiFeedback('Partner API credentials saved and triggered.');
+      setApiFeedback('Partner APIs connected—Pulse36 now includes them automatically in every hourly sweep.');
       await loadEngineStats();
       onKeysSaved();
     } catch (err) {
@@ -232,37 +230,20 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
         }),
       });
       const data = await res.json();
-      if (!res.ok && !data.feed) throw new Error(data.error || 'Failed to add feed');
+      if (!res.ok && !data.feed) throw new Error(data.error || 'Failed to subscribe feed');
       if (data.error) {
-        setFeedFeedback({ text: `Added feed, initial fetch note: ${data.error}`, isError: true });
+        setFeedFeedback({ text: `Subscribed for hourly autopilot; initial note: ${data.error}`, isError: true });
       } else {
-        setFeedFeedback({ text: `Feed added! Imported ${data.importedCount ?? 0} verified <36h jobs.` });
+        setFeedFeedback({ text: `Subscribed! Auto-polling hourly (${data.importedCount ?? 0} fresh <36h jobs added).` });
       }
       setFeedUrl('');
       setFeedLabel('');
       await loadEngineStats();
       onKeysSaved();
     } catch (err) {
-      setFeedFeedback({ text: err instanceof Error ? err.message : 'Failed to register feed', isError: true });
+      setFeedFeedback({ text: err instanceof Error ? err.message : 'Failed to subscribe feed', isError: true });
     } finally {
       setAddingFeed(false);
-    }
-  }
-
-  async function handleSyncFeeds() {
-    setSyncingFeeds(true);
-    setFeedFeedback(null);
-    try {
-      const res = await fetch('/api/engines/crawl', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Sync failed');
-      setFeedFeedback({ text: `Custom engine sync complete: ${data.acceptedCount ?? 0} verified <36h jobs ingested.` });
-      await loadEngineStats();
-      onKeysSaved();
-    } catch (err) {
-      setFeedFeedback({ text: err instanceof Error ? err.message : 'Sync failed', isError: true });
-    } finally {
-      setSyncingFeeds(false);
     }
   }
 
@@ -295,10 +276,10 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
             <Radio size={20} color="#34d399" />
             <div>
               <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
-                Pulse36 Crawler &amp; Custom Engine Hub
+                Pulse36 Autopilot Engine
               </h2>
               <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-                Runs automatically every hour across open portals, configured APIs &amp; Custom Engine feeds (36h max from original post)
+                100% automatic hourly sweeps across open portals &amp; career pages · Auto-expires at 36h
               </p>
             </div>
           </div>
@@ -314,34 +295,48 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
             className={`strip-pill ${activeTab === 'overview' ? 'active' : ''}`}
             onClick={() => setActiveTab('overview')}
           >
-            Live Engines &amp; Access Audit
-          </button>
-          <button
-            type="button"
-            className={`strip-pill ${activeTab === 'custom' ? 'active' : ''}`}
-            onClick={() => setActiveTab('custom')}
-          >
-            Custom Engine &amp; Batch Import
+            Autopilot Status
           </button>
           <button
             type="button"
             className={`strip-pill ${activeTab === 'apis' ? 'active' : ''}`}
             onClick={() => setActiveTab('apis')}
           >
-            Partner Search APIs
+            Optional Partner APIs (Naukri / Glassdoor / Indeed)
+          </button>
+          <button
+            type="button"
+            className={`strip-pill ${activeTab === 'custom' ? 'active' : ''}`}
+            onClick={() => setActiveTab('custom')}
+          >
+            Optional Custom Feeds
           </button>
         </div>
 
-        {/* TAB 1: OVERVIEW & ACCESS AUDIT */}
+        {/* TAB 1: AUTOPILOT STATUS */}
         {activeTab === 'overview' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div
+              style={{
+                padding: '9px 12px',
+                borderRadius: 12,
+                border: '1px solid rgba(52, 211, 153, 0.28)',
+                background: 'rgba(16, 185, 129, 0.08)',
+                fontSize: '0.76rem',
+                color: '#6ee7b7',
+                fontWeight: 600,
+              }}
+            >
+              Autopilot Running: Server crawls every 60 minutes automatically, removes expired (&gt;36h) posts every 60s, and updates open tabs automatically.
+            </div>
+
             {(() => {
               const displaySources = sources.length > 0 ? sources : engineStats?.sources || [];
               if (loadingStats && displaySources.length === 0) {
                 return (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 12px', fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
                     <RefreshCw size={14} className="spin" color="#38bdf8" />
-                    Loading live engine status…
+                    Loading autopilot engine status…
                   </div>
                 );
               }
@@ -385,10 +380,10 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                       >
                         {s.configured ? (
                           <>
-                            <CheckCircle2 size={11} /> Live
+                            <CheckCircle2 size={11} /> Auto · Live
                           </>
                         ) : (
-                          'Standby'
+                          'Key Needed'
                         )}
                       </span>
                     </div>
@@ -406,17 +401,9 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                   background: 'rgba(251, 191, 36, 0.05)',
                 }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
-                    marginBottom: 8,
-                  }}
-                >
+                <div style={{ marginBottom: 6 }}>
                   <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#fde68a', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                    <AlertTriangle size={14} /> Naukri, Glassdoor &amp; Indeed Technical Access Status
+                    <AlertTriangle size={14} /> Why Naukri, Glassdoor &amp; Indeed Require a Partner API Key
                   </span>
                 </div>
                 <div style={{ display: 'grid', gap: 6 }}>
@@ -429,11 +416,8 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                     ))}
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-                  <button type="button" className="btn-apply" onClick={() => setActiveTab('custom')}>
-                    <Database size={13} /> Open Custom Importer / Feeds
-                  </button>
-                  <button type="button" className="btn-ghost" onClick={() => setActiveTab('apis')}>
-                    <KeyRound size={13} /> Connect JSearch / SerpApi / Jooble
+                  <button type="button" className="btn-apply" onClick={() => setActiveTab('apis')}>
+                    <KeyRound size={13} /> Connect Partner API Once for Hourly Autopilot
                   </button>
                 </div>
               </div>
@@ -441,160 +425,123 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
           </div>
         )}
 
-        {/* TAB 2: CUSTOM ENGINE & BATCH IMPORTER */}
-        {activeTab === 'custom' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Batch JSON / CSV Importer */}
-            <div
-              style={{
-                padding: 14,
-                borderRadius: 14,
-                border: '1px solid rgba(56, 189, 248, 0.24)',
-                background: 'rgba(56, 189, 248, 0.04)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div>
-                  <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
-                    1. Batch Import (CSV / JSON — python-jobspy, Naukri, Glassdoor &amp; Indeed)
-                  </div>
-                  <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
-                    Automatically validates &lt;=36h expiry, direct apply links, ScamGuard, JD summaries, and platform badges.
-                  </div>
-                </div>
-                <button type="button" className="btn-ghost" onClick={() => fileInputRef.current?.click()}>
-                  <FileUp size={13} /> Upload .csv / .json
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv,.json,text/csv,application/json"
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void handleFileUpload(f);
-                    e.target.value = '';
-                  }}
-                />
-              </div>
+        {/* TAB 2: PARTNER SEARCH APIS */}
+        {activeTab === 'apis' && (
+          <form onSubmit={handleSaveKeys} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
+            <div style={{ fontSize: '0.77rem', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
+              Add your API credentials once (or place them in <code className="mono">.env</code>)—Pulse36 automatically includes <strong>Naukri, Glassdoor, Indeed &amp; LinkedIn</strong> in every hourly autopilot sweep.
+            </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'center' }}>
-                <select
-                  aria-label="Imported jobs platform"
-                  value={importPlatform}
-                  onChange={(e) => setImportPlatform(e.target.value as '' | JobPlatform)}
+            <div style={{ display: 'grid', gap: 10 }}>
+              <label style={{ display: 'grid', gap: 4 }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                  RapidAPI JSearch Key (Naukri, Glassdoor, Indeed via Google Jobs)
+                </span>
+                <input
+                  type="password"
+                  value={rapidApiKey}
+                  onChange={(e) => setRapidApiKey(e.target.value)}
+                  placeholder="Optional X-RapidAPI-Key"
                   style={inputStyle}
-                >
-                  {PLATFORM_OPTIONS.map((opt) => (
-                    <option key={opt.label} value={opt.value}>
-                      Platform: {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <label
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    fontSize: '0.76rem',
-                    color: 'var(--ink-secondary)',
-                    cursor: 'pointer',
-                  }}
-                >
+                />
+              </label>
+
+              <label style={{ display: 'grid', gap: 4 }}>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                  SerpApi Key (Google Jobs India — Naukri, Glassdoor, Indeed)
+                </span>
+                <input
+                  type="password"
+                  value={serpApiKey}
+                  onChange={(e) => setSerpApiKey(e.target.value)}
+                  placeholder="Optional SERPAPI_KEY"
+                  style={inputStyle}
+                />
+              </label>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <label style={{ display: 'grid', gap: 4 }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                    Jooble REST API Key ({engineStats?.partnerApis.joobleConfigured ? 'Active' : 'Optional'})
+                  </span>
                   <input
-                    type="checkbox"
-                    checked={importOnlySettled}
-                    onChange={(e) => setImportOnlySettled(e.target.checked)}
+                    type="password"
+                    value={joobleApiKey}
+                    onChange={(e) => setJoobleApiKey(e.target.value)}
+                    placeholder="jooble.org/api/about key"
+                    style={inputStyle}
                   />
-                  808 Settled Companies Only
+                </label>
+
+                <label style={{ display: 'grid', gap: 4 }}>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                    Careerjet India Affiliate ID ({engineStats?.partnerApis.careerjetConfigured ? 'Active' : 'Optional'})
+                  </span>
+                  <input
+                    type="text"
+                    value={careerjetAffId}
+                    onChange={(e) => setCareerjetAffId(e.target.value)}
+                    placeholder="careerjet.co.in affid"
+                    style={inputStyle}
+                  />
                 </label>
               </div>
 
-              <textarea
-                rows={5}
-                value={importPayload}
-                onChange={(e) => setImportPayload(e.target.value)}
-                placeholder={'Paste CSV (site,title,company,location,job_url_direct,job_url,date_posted,description) or JSON array...'}
-                style={{
-                  width: '100%',
-                  borderRadius: 12,
-                  border: '1px solid rgba(148,163,184,0.2)',
-                  background: 'rgba(6, 9, 19, 0.78)',
-                  color: 'var(--ink-primary)',
-                  padding: 10,
-                  fontSize: '0.76rem',
-                  fontFamily: 'var(--font-mono)',
-                  resize: 'vertical',
-                }}
-              />
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
-                  Endpoint: <code className="mono">POST /api/engines/import</code>
-                </span>
-                <button
-                  type="button"
-                  className="btn-apply"
-                  onClick={() => void handleBatchImport()}
-                  disabled={importing}
-                >
-                  {importing ? 'Importing...' : 'Import Into Live Feed'}
-                </button>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <input
+                  type="text"
+                  value={adzunaAppId}
+                  onChange={(e) => setAdzunaAppId(e.target.value)}
+                  placeholder="Adzuna App ID (optional)"
+                  style={inputStyle}
+                />
+                <input
+                  type="password"
+                  value={adzunaAppKey}
+                  onChange={(e) => setAdzunaAppKey(e.target.value)}
+                  placeholder="Adzuna App Key (optional)"
+                  style={inputStyle}
+                />
               </div>
-
-              {importError && (
-                <div style={{ fontSize: '0.77rem', color: '#fda4af', fontWeight: 600 }}>{importError}</div>
-              )}
-
-              {importResult && (
-                <div
-                  style={{
-                    padding: '8px 10px',
-                    borderRadius: 10,
-                    background: 'rgba(16, 185, 129, 0.1)',
-                    border: '1px solid rgba(16, 185, 129, 0.25)',
-                    fontSize: '0.75rem',
-                    color: '#6ee7b7',
-                  }}
-                >
-                  <strong>Imported {importResult.acceptedCount}</strong> of {importResult.totalParsed} rows ({importResult.detectedFormat.toUpperCase()}). Skipped: &gt;36h={importResult.expiredSkipped}, Non-settled={importResult.nonSettledSkipped}, Bad URL={importResult.invalidUrlSkipped}, Scam={importResult.scamBlocked}.
-                </div>
-              )}
             </div>
 
-            {/* Custom Public Feed Poller */}
+            {apiFeedback && (
+              <div style={{ fontSize: '0.77rem', color: '#34d399', fontWeight: 600 }}>{apiFeedback}</div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+              <button type="button" className="btn-ghost" onClick={onClose}>
+                Close
+              </button>
+              <button type="submit" className="btn-apply" disabled={savingKeys}>
+                <KeyRound size={14} /> {savingKeys ? 'Activating…' : 'Enable on Hourly Autopilot'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* TAB 3: OPTIONAL CUSTOM FEEDS & EXPORT BRIDGE */}
+        {activeTab === 'custom' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <form
               onSubmit={handleAddFeed}
               style={{
                 padding: 14,
                 borderRadius: 14,
-                border: '1px solid rgba(148,163,184,0.18)',
-                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(52, 211, 153, 0.22)',
+                background: 'rgba(16, 185, 129, 0.04)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 10,
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <div>
-                  <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--ink-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <Link2 size={14} color="#34d399" /> 2. Custom Public Feed Engine (Hourly Auto-Poll)
-                  </div>
-                  <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
-                    Active feeds auto-crawl every hour automatically — no manual trigger needed. Optional: add any public RSS, Atom, JSON Feed, or Schema.org URL.
-                  </div>
+              <div>
+                <div style={{ fontSize: '0.86rem', fontWeight: 800, color: 'var(--ink-primary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Link2 size={14} color="#34d399" /> Subscribe Custom Public RSS / Atom / JSON Feed
                 </div>
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={() => void handleSyncFeeds()}
-                  disabled={syncingFeeds}
-                >
-                  <RefreshCw size={12} className={syncingFeeds ? 'spin' : ''} /> Sync Now
-                </button>
+                <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
+                  Once added, subscribed feeds run automatically every hour alongside the core 220+ company crawler.
+                </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: 8 }}>
@@ -640,7 +587,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                 </div>
 
                 <button type="submit" className="btn-apply" disabled={addingFeed}>
-                  <Plus size={13} /> {addingFeed ? 'Adding...' : 'Add & Fetch Feed'}
+                  <Plus size={13} /> {addingFeed ? 'Subscribing…' : 'Subscribe & Enable Hourly'}
                 </button>
               </div>
 
@@ -695,102 +642,101 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                 </div>
               )}
             </form>
+
+            {/* Optional Offline CSV/JSON Importer folded cleanly */}
+            <details
+              style={{
+                padding: 12,
+                borderRadius: 14,
+                border: '1px solid rgba(148,163,184,0.18)',
+                background: 'rgba(255,255,255,0.02)',
+              }}
+            >
+              <summary style={{ cursor: 'pointer', fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                Advanced: Import Offline CSV / JSON Export (python-jobspy / Webhook)
+              </summary>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <span style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
+                    Supports <code className="mono">POST /api/engines/import</code> JSON/CSV schemas with automatic 36h expiry.
+                  </span>
+                  <button type="button" className="btn-ghost" onClick={() => fileInputRef.current?.click()}>
+                    <FileUp size={13} /> Upload .csv / .json
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".csv,.json,text/csv,application/json"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleFileUpload(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 10, alignItems: 'center' }}>
+                  <select
+                    aria-label="Imported jobs platform"
+                    value={importPlatform}
+                    onChange={(e) => setImportPlatform(e.target.value as '' | JobPlatform)}
+                    style={inputStyle}
+                  >
+                    {PLATFORM_OPTIONS.map((opt) => (
+                      <option key={opt.label} value={opt.value}>
+                        Platform: {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.76rem', color: 'var(--ink-secondary)', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={importOnlySettled}
+                      onChange={(e) => setImportOnlySettled(e.target.checked)}
+                    />
+                    Settled Only
+                  </label>
+                </div>
+
+                <textarea
+                  rows={4}
+                  value={importPayload}
+                  onChange={(e) => setImportPayload(e.target.value)}
+                  placeholder="Paste CSV or JSON job export records..."
+                  style={{
+                    width: '100%',
+                    borderRadius: 12,
+                    border: '1px solid rgba(148,163,184,0.2)',
+                    background: 'rgba(6, 9, 19, 0.78)',
+                    color: 'var(--ink-primary)',
+                    padding: 10,
+                    fontSize: '0.76rem',
+                    fontFamily: 'var(--font-mono)',
+                    resize: 'vertical',
+                  }}
+                />
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn-apply"
+                    onClick={() => void handleBatchImport()}
+                    disabled={importing}
+                  >
+                    {importing ? 'Importing...' : 'Import Batch'}
+                  </button>
+                </div>
+
+                {importError && <div style={{ fontSize: '0.76rem', color: '#fda4af', fontWeight: 600 }}>{importError}</div>}
+                {importResult && (
+                  <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.25)', fontSize: '0.75rem', color: '#6ee7b7' }}>
+                    Imported {importResult.acceptedCount} of {importResult.totalParsed} ({importResult.detectedFormat.toUpperCase()}). Skipped: &gt;36h={importResult.expiredSkipped}, Non-settled={importResult.nonSettledSkipped}, Bad URL={importResult.invalidUrlSkipped}, Scam={importResult.scamBlocked}.
+                  </div>
+                )}
+              </div>
+            </details>
           </div>
-        )}
-
-        {/* TAB 3: SANCTIONED PARTNER SEARCH APIS */}
-        {activeTab === 'apis' && (
-          <form onSubmit={handleSaveKeys} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
-            <div style={{ fontSize: '0.77rem', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
-              Connect sanctioned aggregator APIs to pull <strong>Naukri, Glassdoor, Indeed &amp; LinkedIn</strong> results automatically without anti-bot blocks (all strictly pruned to <strong>&lt;= 36h</strong>).
-            </div>
-
-            <div style={{ display: 'grid', gap: 10 }}>
-              <label style={{ display: 'grid', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
-                  RapidAPI JSearch Key (Naukri, Glassdoor, Indeed via Google Jobs)
-                </span>
-                <input
-                  type="password"
-                  value={rapidApiKey}
-                  onChange={(e) => setRapidApiKey(e.target.value)}
-                  placeholder="Optional X-RapidAPI-Key"
-                  style={inputStyle}
-                />
-              </label>
-
-              <label style={{ display: 'grid', gap: 4 }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
-                  SerpApi Key (Google Jobs India — Naukri, Glassdoor, Indeed)
-                </span>
-                <input
-                  type="password"
-                  value={serpApiKey}
-                  onChange={(e) => setSerpApiKey(e.target.value)}
-                  placeholder="Optional SERPAPI_KEY"
-                  style={inputStyle}
-                />
-              </label>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <label style={{ display: 'grid', gap: 4 }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
-                    Jooble REST API Key (Free Partner Key · {engineStats?.partnerApis.joobleConfigured ? 'Active' : 'Optional'})
-                  </span>
-                  <input
-                    type="password"
-                    value={joobleApiKey}
-                    onChange={(e) => setJoobleApiKey(e.target.value)}
-                    placeholder="jooble.org/api/about key"
-                    style={inputStyle}
-                  />
-                </label>
-
-                <label style={{ display: 'grid', gap: 4 }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
-                    Careerjet India Affiliate ID ({engineStats?.partnerApis.careerjetConfigured ? 'Active' : 'Optional'})
-                  </span>
-                  <input
-                    type="text"
-                    value={careerjetAffId}
-                    onChange={(e) => setCareerjetAffId(e.target.value)}
-                    placeholder="careerjet.co.in affid"
-                    style={inputStyle}
-                  />
-                </label>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                <input
-                  type="text"
-                  value={adzunaAppId}
-                  onChange={(e) => setAdzunaAppId(e.target.value)}
-                  placeholder="Adzuna App ID (optional)"
-                  style={inputStyle}
-                />
-                <input
-                  type="password"
-                  value={adzunaAppKey}
-                  onChange={(e) => setAdzunaAppKey(e.target.value)}
-                  placeholder="Adzuna App Key (optional)"
-                  style={inputStyle}
-                />
-              </div>
-            </div>
-
-            {apiFeedback && (
-              <div style={{ fontSize: '0.77rem', color: '#34d399', fontWeight: 600 }}>{apiFeedback}</div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-              <button type="button" className="btn-ghost" onClick={onClose}>
-                Close
-              </button>
-              <button type="submit" className="btn-apply" disabled={savingKeys}>
-                <KeyRound size={14} /> {savingKeys ? 'Saving...' : 'Save Partner API Keys'}
-              </button>
-            </div>
-          </form>
         )}
       </div>
     </div>

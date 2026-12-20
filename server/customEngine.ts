@@ -60,24 +60,7 @@ export interface PartnerEngineKeys {
   serpApiConfigured?: boolean;
 }
 
-const customFeeds: CustomFeedSource[] = [
-  {
-    id: 'feed-builtin-workingnomads',
-    label: 'WorkingNomads Global Tech JSON',
-    url: 'https://www.workingnomads.com/api/exposed_jobs/',
-    defaultPlatform: 'Custom Feed',
-    onlySettledCompanies: true,
-    addedAt: Date.now(),
-  },
-  {
-    id: 'feed-builtin-rwfa',
-    label: 'RealWorkFromAnywhere Tech RSS',
-    url: 'https://www.realworkfromanywhere.com/rss.xml',
-    defaultPlatform: 'Custom Feed',
-    onlySettledCompanies: true,
-    addedAt: Date.now(),
-  },
-];
+const customFeeds: CustomFeedSource[] = [];
 const sessionPartnerKeys: PartnerEngineKeys = {};
 let totalCustomImportedAccepted = 0;
 
@@ -127,14 +110,14 @@ export function getCustomEngineStats() {
     },
     portalAccessReport: [
       {
-        portal: '182 Direct ATS Career Portals',
+        portal: 'Open Company ATS Portals (Greenhouse · Lever · Ashby · SmartRecruiters)',
         status: 'live-auto' as const,
-        note: 'Greenhouse, Lever, Ashby, SmartRecruiters & Workable polled hourly with direct job links.',
+        note: 'Over 220 direct employer career pages polled automatically every hour.',
       },
       {
         portal: 'LinkedIn India & Shine.com',
         status: 'live-auto' as const,
-        note: 'Public job search JSON-LD & guest listings indexed city-by-city across India (<=36h).',
+        note: 'National India & metro feeds polled automatically every hour (settled companies, <=36h).',
       },
       {
         portal: 'YC & 6 Global Remote Portals',
@@ -144,17 +127,17 @@ export function getCustomEngineStats() {
       {
         portal: 'Custom Public RSS / Atom / JSON Feeds',
         status: customFeeds.length > 0 ? ('live-auto' as const) : ('configurable' as const),
-        note: 'Subscribe to any public RSS, Atom, JSON Feed, or Schema.org JobPosting URL; polled every hour.',
+        note: 'Optional public RSS, Atom, JSON Feed, or Schema.org URLs automatically polled every hour.',
       },
       {
         portal: 'Naukri.com',
         status: 'blocked-public-ssr' as const,
-        note: 'SSR HTML renders an empty shell without public JSON-LD (404 RSS); gated behind private client APIs. Use JSearch/SerpApi or Batch Import.',
+        note: 'Uses private authenticated client APIs (SSR HTML has 0 listings; RSS 404). Save a JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic hourly Naukri coverage.',
       },
       {
         portal: 'Glassdoor & Indeed India',
         status: 'blocked-403' as const,
-        note: 'Direct server requests receive HTTP 403 anti-bot challenges (RSS 404). Open-source tools like python-jobspy rely on client TLS emulation + proxies; Pulse36 supports importing their exported CSV/JSON cleanly.',
+        note: 'Return HTTP 403 anti-bot gates to direct server requests (RSS 404). Save a JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic hourly Glassdoor & Indeed coverage.',
       },
     ],
   };

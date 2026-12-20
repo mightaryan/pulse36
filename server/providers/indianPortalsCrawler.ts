@@ -8,24 +8,26 @@ import { THIRTY_SIX_HOURS_MS, type ProviderResult } from './types.ts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const SHINE_CITIES: Array<{ slug: string; canonicalCity: string }> = [
-  { slug: 'pune', canonicalCity: 'Pune' },
-  { slug: 'delhi', canonicalCity: 'Delhi NCR' },
-  { slug: 'hyderabad', canonicalCity: 'Hyderabad' },
-  { slug: 'lucknow', canonicalCity: 'Lucknow' },
-  { slug: 'bengaluru', canonicalCity: 'Bengaluru' },
-  { slug: 'mumbai', canonicalCity: 'Mumbai' },
-  { slug: 'chennai', canonicalCity: 'Chennai' },
+const SHINE_FEEDS: Array<{ url: string; canonicalCity: string }> = [
+  { url: 'https://www.shine.com/job-search/it-software-jobs?sort=1', canonicalCity: 'Remote (India)' },
+  { url: 'https://www.shine.com/job-search/jobs?sort=1', canonicalCity: 'Remote (India)' },
+  { url: 'https://www.shine.com/job-search/jobs-in-pune?sort=1', canonicalCity: 'Pune' },
+  { url: 'https://www.shine.com/job-search/jobs-in-delhi?sort=1', canonicalCity: 'Delhi NCR' },
+  { url: 'https://www.shine.com/job-search/jobs-in-hyderabad?sort=1', canonicalCity: 'Hyderabad' },
+  { url: 'https://www.shine.com/job-search/jobs-in-lucknow?sort=1', canonicalCity: 'Lucknow' },
+  { url: 'https://www.shine.com/job-search/jobs-in-bengaluru?sort=1', canonicalCity: 'Bengaluru' },
+  { url: 'https://www.shine.com/job-search/jobs-in-mumbai?sort=1', canonicalCity: 'Mumbai' },
+  { url: 'https://www.shine.com/job-search/jobs-in-chennai?sort=1', canonicalCity: 'Chennai' },
 ];
 
 const LINKEDIN_CITIES: Array<{ slug: string; canonicalCity: string }> = [
+  { slug: 'bengaluru-india', canonicalCity: 'Bengaluru' },
   { slug: 'pune', canonicalCity: 'Pune' },
   { slug: 'delhi-india', canonicalCity: 'Delhi NCR' },
   { slug: 'hyderabad-india', canonicalCity: 'Hyderabad' },
-  { slug: 'lucknow-india', canonicalCity: 'Lucknow' },
-  { slug: 'bengaluru-india', canonicalCity: 'Bengaluru' },
   { slug: 'mumbai-india', canonicalCity: 'Mumbai' },
   { slug: 'chennai-india', canonicalCity: 'Chennai' },
+  { slug: 'lucknow-india', canonicalCity: 'Lucknow' },
 ];
 
 function parseRelativeTimeMs(text: string, now: number): number | null {
@@ -108,11 +110,11 @@ async function fetchShineJobs(now: number): Promise<ProviderResult> {
   const seenUrls = new Set<string>();
 
   await Promise.all(
-    SHINE_CITIES.map(async ({ slug, canonicalCity }) => {
+    SHINE_FEEDS.map(async ({ url: feedUrl, canonicalCity }) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 6500);
       try {
-        const res = await fetch(`https://www.shine.com/job-search/jobs-in-${slug}?sort=1`, {
+        const res = await fetch(feedUrl, {
           headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0' },
           signal: controller.signal,
         });
@@ -262,7 +264,9 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
 
   const offset = linkedInCityOffset % LINKEDIN_CITIES.length;
   linkedInCityOffset += 2;
-  const orderedCities = [...LINKEDIN_CITIES.slice(offset), ...LINKEDIN_CITIES.slice(0, offset)];
+  const rotatedCities = [...LINKEDIN_CITIES.slice(offset), ...LINKEDIN_CITIES.slice(0, offset)];
+  // National India feed runs first every cycle (60 multi-city cards in 1 request), followed by rotated city pages
+  const orderedCities = [{ slug: 'india', canonicalCity: 'Remote (India)' }, ...rotatedCities];
 
   // Polite sequential crawl with 2s spacing & city rotation across hourly cycles
   for (let idx = 0; idx < orderedCities.length; idx += 1) {
