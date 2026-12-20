@@ -30,3 +30,8 @@ npm run dev
 ```
 
 Copy `.env.example` to `.env` if you want to configure optional partner API keys.
+
+## Production Deployment Modes
+- **Vercel (Full Serverless Backend + CDN):** Included `vercel.json` and `api/index.ts` automatically route `/api/*` to Express serverless functions (`LinkedIn India`, `Shine.com`, `227` ATS boards, Resume PDF/DOCX parsing, Custom Feeds).
+- **Render / Railway / Fly / VPS (Full Node Autopilot):** Build with `npm run build` and start with `npm start` (`prestart` builds automatically).
+- **GitHub Pages / Netlify Static / Cloudflare Pages:** When deployed as static `dist/` without a Node backend, Pulse36 automatically detects static hosting and switches to **Browser Autopilot** (`Greenhouse`, `Lever`, `Ashby`, `SmartRecruiters`, `Y Combinator`, `RemoteOK`, `Remotive`, `Jobicy`, `Arbeitnow`).

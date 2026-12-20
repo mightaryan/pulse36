@@ -220,6 +220,7 @@ export async function ingestCustomEngineJobs(candidates: JobPosting[], now = Dat
 }
 
 export function startBackgroundCrawler(): void {
+  if (process.env.VERCEL) return;
   void runCrawlCycle();
   const crawlTimer = setInterval(() => {
     void runCrawlCycle();
@@ -241,11 +242,12 @@ export async function getCrawlerSnapshot(): Promise<{
 }> {
   if (!initialized) {
     const crawl = runCrawlCycle();
-    // Wait briefly so initial fast wave populates store, without stalling page load for 25s
+    // Wait longer on cold serverless invocations so initial wave returns populated jobs immediately
+    const waitMs = process.env.VERCEL ? 8500 : 2500;
     if (jobStore.size === 0) {
       await Promise.race([
         crawl,
-        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+        new Promise<void>((resolve) => setTimeout(resolve, waitMs)),
       ]);
     }
   }

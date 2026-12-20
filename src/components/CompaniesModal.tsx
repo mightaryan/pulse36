@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Building2, Radio, Search, X } from 'lucide-react';
 import type { CompanyCategory, CompanyDirectoryItem } from '../types';
+import { getClientFallbackCompanies, isStaticHostResponse } from '../utils/clientBrowserEngine';
 import { CompanyAbstractMark } from './AbstractLogo';
 
 interface CompaniesModalProps {
@@ -23,11 +24,13 @@ export function CompaniesModal({ isOpen, onClose }: CompaniesModalProps) {
   useEffect(() => {
     if (!isOpen || companies.length > 0) return;
     fetch('/api/companies')
-      .then((r) => r.json())
-      .then((data: { companies?: CompanyDirectoryItem[] }) => {
-        if (data.companies) setCompanies(data.companies);
+      .then((r) => (r.ok && !isStaticHostResponse(r) ? r.json() : null))
+      .then((data: { companies?: CompanyDirectoryItem[] } | null) => {
+        setCompanies(data?.companies || getClientFallbackCompanies());
       })
-      .catch(() => {});
+      .catch(() => {
+        setCompanies(getClientFallbackCompanies());
+      });
   }, [isOpen, companies.length]);
 
   const counts = useMemo(() => {

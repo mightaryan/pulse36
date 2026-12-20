@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { FileText, Sparkles, Upload, X } from 'lucide-react';
 import type { ResumeProfile } from '../types';
+import { isStaticHostResponse, parseClientFallbackResumeText } from '../utils/clientBrowserEngine';
 
 interface ResumeModalProps {
   isOpen: boolean;
@@ -28,6 +29,17 @@ export function ResumeModal({ isOpen, onClose, onParsed }: ResumeModalProps) {
       const form = new FormData();
       form.append('file', file);
       const res = await fetch('/api/resume/parse', { method: 'POST', body: form });
+      if (isStaticHostResponse(res)) {
+        if (file.name.toLowerCase().endsWith('.txt') || file.type.startsWith('text/')) {
+          const text = await file.text();
+          const profile = parseClientFallbackResumeText(text, file.name);
+          if (!profile) throw new Error('Could not extract enough resume text from TXT file.');
+          onParsed(profile);
+          onClose();
+          return;
+        }
+        throw new Error('PDF/DOCX upload requires a running Pulse36 backend (Vercel or Node). On static hosts, paste your resume text below or upload a .txt file.');
+      }
       const data = (await res.json()) as { profile?: ResumeProfile; error?: string };
       if (!res.ok || !data.profile) {
         throw new Error(data.error || 'Could not parse resume file');
@@ -50,6 +62,13 @@ export function ResumeModal({ isOpen, onClose, onParsed }: ResumeModalProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: textToParse }),
       });
+      if (isStaticHostResponse(res)) {
+        const profile = parseClientFallbackResumeText(textToParse, 'Pasted Resume');
+        if (!profile) throw new Error('Paste at least 25 characters of resume text.');
+        onParsed(profile);
+        onClose();
+        return;
+      }
       const data = (await res.json()) as { profile?: ResumeProfile; error?: string };
       if (!res.ok || !data.profile) {
         throw new Error(data.error || 'Could not analyze resume text');

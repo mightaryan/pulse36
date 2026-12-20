@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { JobPlatform, SourceStatus } from '../types';
+import { getClientFallbackEngineStats, isStaticHostResponse } from '../utils/clientBrowserEngine';
 
 interface CustomFeedInfo {
   id: string;
@@ -112,6 +113,10 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
     setStatsError(null);
     try {
       const res = await fetch('/api/engines/custom', { cache: 'no-store' });
+      if (isStaticHostResponse(res)) {
+        setEngineStats(getClientFallbackEngineStats());
+        return;
+      }
       if (!res.ok) {
         setStatsError(`Unable to load engine status (HTTP ${res.status}).`);
         return;
@@ -119,7 +124,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
       const data = (await res.json()) as CustomEngineStatsResponse;
       setEngineStats(data);
     } catch {
-      setStatsError('Could not connect to Pulse36 API.');
+      setEngineStats(getClientFallbackEngineStats());
     } finally {
       setLoadingStats(false);
     }
@@ -150,6 +155,9 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
           adzunaAppKey: adzunaAppKey.trim() || undefined,
         }),
       });
+      if (isStaticHostResponse(res)) {
+        throw new Error('Static host mode active — deploy on Vercel or Node backend (npm start) to configure server API keys.');
+      }
       if (!res.ok) throw new Error('Failed to save partner API credentials');
       setApiFeedback('Partner APIs connected—Pulse36 now includes them automatically in every hourly sweep.');
       await loadEngineStats();

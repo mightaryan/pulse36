@@ -22,6 +22,12 @@ import { ResumeModal } from './components/ResumeModal';
 import { ShareJobModal } from './components/ShareJobModal';
 import { SourcesModal } from './components/SourcesModal';
 import { SpotlightCarousel } from './components/SpotlightCarousel';
+import {
+  getClientFallbackMeta,
+  isStaticHostResponse,
+  locateClientNearestCity,
+  queryClientFallbackJobs,
+} from './utils/clientBrowserEngine';
 import type {
   CompanyCategory,
   DepartmentId,
@@ -125,12 +131,17 @@ export default function App() {
 
   useEffect(() => {
     fetch('/api/meta')
-      .then((r) => r.json())
-      .then((data: { cities?: IndianCity[]; departments?: DepartmentOption[] }) => {
-        if (data.cities?.length) setCities(data.cities);
-        if (data.departments?.length) setDepartments(data.departments);
+      .then((r) => (r.ok && !isStaticHostResponse(r) ? r.json() : null))
+      .then((data: { cities?: IndianCity[]; departments?: DepartmentOption[] } | null) => {
+        const meta = data ?? getClientFallbackMeta();
+        if (meta.cities?.length) setCities(meta.cities);
+        if (meta.departments?.length) setDepartments(meta.departments);
       })
-      .catch(() => {});
+      .catch(() => {
+        const meta = getClientFallbackMeta();
+        setCities(meta.cities);
+        setDepartments(meta.departments);
+      });
   }, []);
 
   useEffect(() => {
@@ -181,6 +192,20 @@ export default function App() {
           resume,
         }),
       });
+      if (isStaticHostResponse(res)) {
+        const fallbackData = await queryClientFallbackJobs({
+          city,
+          department,
+          companyCategory,
+          includeRemote,
+          query,
+          sortMode,
+          resume,
+        });
+        setApiError(null);
+        setResponse(fallbackData);
+        return;
+      }
       if (!res.ok) {
         setApiError(`Pulse36 API returned HTTP ${res.status}. Click Retry to reconnect.`);
         return;
@@ -189,7 +214,21 @@ export default function App() {
       setApiError(null);
       setResponse(data);
     } catch {
-      setApiError('Unable to reach Pulse36 API server on port 3001.');
+      try {
+        const fallbackData = await queryClientFallbackJobs({
+          city,
+          department,
+          companyCategory,
+          includeRemote,
+          query,
+          sortMode,
+          resume,
+        });
+        setApiError(null);
+        setResponse(fallbackData);
+      } catch {
+        setApiError('Unable to reach Pulse36 API server or browser job feeds.');
+      }
     } finally {
       setLoading(false);
     }
@@ -232,13 +271,18 @@ export default function App() {
           const res = await fetch(
             `/api/locate?lat=${encodeURIComponent(pos.coords.latitude)}&lon=${encodeURIComponent(pos.coords.longitude)}`
           );
-          const data = (await res.json()) as { city?: IndianCity };
+          const data =
+            res.ok && !isStaticHostResponse(res)
+              ? ((await res.json()) as { city?: IndianCity })
+              : { city: locateClientNearestCity(pos.coords.latitude, pos.coords.longitude) };
           if (data.city?.name) {
             setCity(data.city.name);
             setLocationHint(`Matched nearest hub: ${data.city.name}`);
           }
         } catch {
-          setLocationHint('Could not resolve coordinates — pick your city above.');
+          const fallbackCity = locateClientNearestCity(pos.coords.latitude, pos.coords.longitude);
+          setCity(fallbackCity.name);
+          setLocationHint(`Matched nearest hub: ${fallbackCity.name}`);
         } finally {
           setLocating(false);
         }
