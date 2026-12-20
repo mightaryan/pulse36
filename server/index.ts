@@ -22,7 +22,7 @@ import {
   setPartnerEngineKeys,
 } from './customEngine.ts';
 import { DEPARTMENTS } from './departments.ts';
-import { queryFreshJobs } from './jobService.ts';
+import { buildSourceStatusList, queryFreshJobs } from './jobService.ts';
 import type { RuntimeApiKeys } from './providers/types.ts';
 import { analyzeResumeText, extractResumeText } from './resumeParser.ts';
 import type { CompanyCategory, DepartmentId, JobPlatform, ResumeProfile } from './types.ts';
@@ -134,8 +134,12 @@ app.post('/api/sources', (req, res) => {
   });
 });
 
-app.get('/api/engines/custom', (_req, res) => {
-  res.json(getCustomEngineStats());
+app.get('/api/engines/custom', async (_req, res) => {
+  const sources = await buildSourceStatusList(getActiveKeys());
+  res.json({
+    ...getCustomEngineStats(),
+    sources,
+  });
 });
 
 app.post('/api/engines/feeds', async (req, res) => {

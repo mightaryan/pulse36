@@ -129,6 +129,7 @@ export interface CrawlerStatus {
   linksScanned: number;
   deadLinksBlocked: number;
   duplicatesRemoved: number;
+  isCrawling?: boolean;
 }
 
 export interface JobsResponse {

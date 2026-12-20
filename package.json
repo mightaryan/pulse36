@@ -8,6 +8,7 @@
     "dev:api": "npx tsx watch server/index.ts",
     "dev:web": "npx vite",
     "build": "vite build",
+    "prestart": "npm run build",
     "start": "npx tsx server/index.ts",
     "typecheck": "tsc --noEmit"
   },

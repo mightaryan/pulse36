@@ -111,7 +111,8 @@ export default function App() {
   });
 
   const [response, setResponse] = useState<JobsResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationHint, setLocationHint] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -180,9 +181,15 @@ export default function App() {
           resume,
         }),
       });
-      if (!res.ok) return;
+      if (!res.ok) {
+        setApiError(`Pulse36 API returned HTTP ${res.status}. Click Retry to reconnect.`);
+        return;
+      }
       const data = (await res.json()) as JobsResponse;
+      setApiError(null);
       setResponse(data);
+    } catch {
+      setApiError('Unable to reach Pulse36 API server on port 3001.');
     } finally {
       setLoading(false);
     }
@@ -194,6 +201,15 @@ export default function App() {
     }, 160);
     return () => window.clearTimeout(debounce);
   }, [loadJobs]);
+
+  // Fast warm-up polling while initial crawl is streaming results incrementally
+  useEffect(() => {
+    if (!response?.crawler.isCrawling) return;
+    const warmId = window.setInterval(() => {
+      void loadJobs();
+    }, 2500);
+    return () => window.clearInterval(warmId);
+  }, [response?.crawler.isCrawling, loadJobs]);
 
   // Automatically pull fresh jobs into active tab without manual clicks (server crawls externally every 60m)
   useEffect(() => {
@@ -351,7 +367,9 @@ export default function App() {
           </div>
           <span className="crawler-pill" title="All engines and custom feeds crawl automatically every hour">
             <span className="pulse-dot" />
-            <span className="mono">Auto Hourly · {nextCrawlMin}m</span>
+            <span className="mono">
+              {response?.crawler.isCrawling ? 'Syncing Engines…' : `Auto Hourly · ${nextCrawlMin}m`}
+            </span>
           </span>
         </div>
 
@@ -646,25 +664,39 @@ export default function App() {
         </main>
       ) : (
         <div className="glass-3d empty-state">
-          <Clock size={26} color="#38bdf8" />
+          {loading || (response?.crawler.isCrawling && activeJobs.length === 0) ? (
+            <RefreshCw size={26} color="#38bdf8" className="spin" />
+          ) : (
+            <Clock size={26} color={apiError ? '#fda4af' : '#38bdf8'} />
+          )}
           <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
-            {viewMode === 'saved'
+            {apiError
+              ? 'Pulse36 Server Reconnecting'
+              : viewMode === 'saved'
               ? 'No active saved jobs within 36 hours'
-              : loading
-              ? `Scanning <36h verified jobs in ${city}…`
+              : loading || response?.crawler.isCrawling
+              ? `Scanning 182 career pages & live engines for ${city}…`
               : `No live <36h openings matching ${city}`}
           </h2>
-          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-muted)', maxWidth: 460 }}>
-            {viewMode === 'saved'
+          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-muted)', maxWidth: 480 }}>
+            {apiError
+              ? apiError
+              : viewMode === 'saved'
               ? 'Bookmark any fresh job card to keep it handy while it remains within its 36-hour window.'
+              : loading || response?.crawler.isCrawling
+              ? 'First wave results appear automatically within a few seconds—no manual refresh needed.'
               : 'All jobs shown are real direct-apply postings opened within the last 36 hours. Try switching to All India or Remote (India), or reset filters.'}
           </p>
           <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {viewMode === 'saved' ? (
+            {apiError ? (
+              <button type="button" className="btn-apply" onClick={() => void loadJobs()}>
+                <RefreshCw size={13} /> Retry Connection
+              </button>
+            ) : viewMode === 'saved' ? (
               <button type="button" className="btn-apply" onClick={() => setViewMode('feed')}>
                 Back to Fresh Jobs
               </button>
-            ) : (
+            ) : loading || response?.crawler.isCrawling ? null : (
               <>
                 {department !== 'all' && (
                   <button type="button" className="btn-ghost" onClick={() => setDepartment('all')}>

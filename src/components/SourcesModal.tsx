@@ -41,6 +41,7 @@ interface CustomEngineStatsResponse {
     careerjetConfigured: boolean;
   };
   portalAccessReport: PortalAccessItem[];
+  sources?: SourceStatus[];
 }
 
 interface ImportResultSummary {
@@ -89,6 +90,8 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
 
   // Custom Engine Stats & Feeds
   const [engineStats, setEngineStats] = useState<CustomEngineStatsResponse | null>(null);
+  const [loadingStats, setLoadingStats] = useState(false);
+  const [statsError, setStatsError] = useState<string | null>(null);
   const [feedUrl, setFeedUrl] = useState('');
   const [feedLabel, setFeedLabel] = useState('');
   const [feedPlatform, setFeedPlatform] = useState<JobPlatform>('Custom Feed');
@@ -107,14 +110,20 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadEngineStats = useCallback(async () => {
+    setLoadingStats(true);
+    setStatsError(null);
     try {
       const res = await fetch('/api/engines/custom', { cache: 'no-store' });
-      if (res.ok) {
-        const data = (await res.json()) as CustomEngineStatsResponse;
-        setEngineStats(data);
+      if (!res.ok) {
+        setStatsError(`Unable to load live engine status (HTTP ${res.status}).`);
+        return;
       }
+      const data = (await res.json()) as CustomEngineStatsResponse;
+      setEngineStats(data);
     } catch {
-      // Non-fatal
+      setStatsError('Could not connect to Pulse36 API to read live engines.');
+    } finally {
+      setLoadingStats(false);
     }
   }, []);
 
@@ -326,44 +335,67 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
         {/* TAB 1: OVERVIEW & ACCESS AUDIT */}
         {activeTab === 'overview' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'grid', gap: 8 }}>
-              {sources.map((s) => (
-                <div
-                  key={s.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    padding: '9px 12px',
-                    borderRadius: 12,
-                    border: '1px solid rgba(148,163,184,0.16)',
-                    background: 'rgba(255,255,255,0.03)',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-primary)' }}>{s.name}</div>
-                    <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>{s.note}</div>
+            {(() => {
+              const displaySources = sources.length > 0 ? sources : engineStats?.sources || [];
+              if (loadingStats && displaySources.length === 0) {
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 12px', fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
+                    <RefreshCw size={14} className="spin" color="#38bdf8" />
+                    Loading live engine status…
                   </div>
-                  <span
-                    className={`ttl-pill ${s.configured ? 'ttl-safe' : ''}`}
-                    style={
-                      s.configured
-                        ? undefined
-                        : { background: 'rgba(148,163,184,0.12)', color: 'var(--ink-muted)', flexShrink: 0 }
-                    }
-                  >
-                    {s.configured ? (
-                      <>
-                        <CheckCircle2 size={11} /> Live
-                      </>
-                    ) : (
-                      'Standby'
-                    )}
-                  </span>
+                );
+              }
+              if (statsError && displaySources.length === 0) {
+                return (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px', borderRadius: 12, border: '1px solid rgba(251, 113, 133, 0.35)', background: 'rgba(251, 113, 133, 0.08)', fontSize: '0.8rem', color: '#fda4af' }}>
+                    <span>{statsError}</span>
+                    <button type="button" className="btn-ghost" onClick={() => void loadEngineStats()}>
+                      <RefreshCw size={12} /> Retry
+                    </button>
+                  </div>
+                );
+              }
+              return (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {displaySources.map((s) => (
+                    <div
+                      key={s.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 10,
+                        padding: '9px 12px',
+                        borderRadius: 12,
+                        border: '1px solid rgba(148,163,184,0.16)',
+                        background: 'rgba(255,255,255,0.03)',
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-primary)' }}>{s.name}</div>
+                        <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>{s.note}</div>
+                      </div>
+                      <span
+                        className={`ttl-pill ${s.configured ? 'ttl-safe' : ''}`}
+                        style={
+                          s.configured
+                            ? undefined
+                            : { background: 'rgba(148,163,184,0.12)', color: 'var(--ink-muted)', flexShrink: 0 }
+                        }
+                      >
+                        {s.configured ? (
+                          <>
+                            <CheckCircle2 size={11} /> Live
+                          </>
+                        ) : (
+                          'Standby'
+                        )}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              );
+            })()}
 
             {engineStats?.portalAccessReport && (
               <div

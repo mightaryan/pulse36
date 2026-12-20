@@ -28,6 +28,7 @@ let state: CrawlerStatus = {
   linksScanned: 0,
   deadLinksBlocked: 0,
   duplicatesRemoved: 0,
+  isCrawling: false,
 };
 
 let expiredPurgedTotal = 0;
@@ -126,6 +127,7 @@ function purgeExpired(now: number): void {
 export async function runCrawlCycle(): Promise<void> {
   if (activeCrawlPromise) return activeCrawlPromise;
 
+  state = { ...state, isCrawling: true };
   activeCrawlPromise = (async () => {
     const now = Date.now();
     try {
@@ -133,12 +135,29 @@ export async function runCrawlCycle(): Promise<void> {
 
       const allBoards = getLiveAtsRegistry();
       const batchSize = 20;
-      const incoming: JobPosting[] = [];
 
-      // Crawl open portals, Indian job portals (Shine + LinkedIn), custom engines & configured API keys automatically every hour
-      const portalPromise = fetchAllOpenPortals(now);
-      const indianPortalsPromise = fetchFromIndianJobPortals(now);
-      const customEnginesPromise = import('./customEngine.ts').then((m) => m.runCustomEngines(now));
+      // Run fast portals, custom feeds, API keys, and Indian portals in parallel,
+      // ingesting each wave incrementally so jobs appear within 1-3s instead of blocking 25s
+      const portalPromise = fetchAllOpenPortals(now).then(async (r) => {
+        scamBlockedTotal += r.scamBlocked;
+        expiredPurgedTotal += r.expiredSkipped;
+        if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
+      });
+
+      const customEnginesPromise = import('./customEngine.ts')
+        .then((m) => m.runCustomEngines(now))
+        .then(async (r) => {
+          scamBlockedTotal += r.scamBlocked;
+          expiredPurgedTotal += r.expiredSkipped;
+          if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
+        });
+
+      const indianPortalsPromise = fetchFromIndianJobPortals(now).then(async (r) => {
+        scamBlockedTotal += r.scamBlocked;
+        expiredPurgedTotal += r.expiredSkipped;
+        if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
+      });
+
       const keys = getRuntimeApiKeys();
       const apiTasks: Array<Promise<ProviderResult>> = [];
       if (keys.rapidApiKey?.trim()) {
@@ -151,29 +170,31 @@ export async function runCrawlCycle(): Promise<void> {
         apiTasks.push(fetchFromAdzuna({ city: 'India', query: '', now }, keys.adzunaAppId.trim(), keys.adzunaAppKey.trim()));
       }
 
-      for (let i = 0; i < allBoards.length; i += batchSize) {
-        const chunk = allBoards.slice(i, i + batchSize);
-        const results = await Promise.all(chunk.map((b) => fetchSingleCareerBoard(b, now)));
+      const apiPromise = Promise.all(apiTasks).then(async (results) => {
+        const batch: JobPosting[] = [];
         for (const r of results) {
-          incoming.push(...r.jobs);
+          batch.push(...r.jobs);
           scamBlockedTotal += r.scamBlocked;
           expiredPurgedTotal += r.expiredSkipped;
         }
-      }
+        if (batch.length > 0) await ingestJobs(batch, now);
+      });
 
-      const [portalRes, indianRes, customRes, ...apiResults] = await Promise.all([
-        portalPromise,
-        indianPortalsPromise,
-        customEnginesPromise,
-        ...apiTasks,
-      ]);
-      for (const r of [portalRes, indianRes, customRes, ...apiResults]) {
-        incoming.push(...r.jobs);
-        scamBlockedTotal += r.scamBlocked;
-        expiredPurgedTotal += r.expiredSkipped;
-      }
+      const atsPromise = (async () => {
+        for (let i = 0; i < allBoards.length; i += batchSize) {
+          const chunk = allBoards.slice(i, i + batchSize);
+          const results = await Promise.all(chunk.map((b) => fetchSingleCareerBoard(b, now)));
+          const chunkJobs: JobPosting[] = [];
+          for (const r of results) {
+            chunkJobs.push(...r.jobs);
+            scamBlockedTotal += r.scamBlocked;
+            expiredPurgedTotal += r.expiredSkipped;
+          }
+          if (chunkJobs.length > 0) await ingestJobs(chunkJobs, now);
+        }
+      })();
 
-      await ingestJobs(incoming, now);
+      await Promise.all([portalPromise, customEnginesPromise, apiPromise, atsPromise, indianPortalsPromise]);
 
       state = {
         ...state,
@@ -181,9 +202,11 @@ export async function runCrawlCycle(): Promise<void> {
         nextCrawlAt: now + CRAWL_INTERVAL_MS,
         cycleCount: state.cycleCount + 1,
         boardsIndexed: allBoards.length,
+        isCrawling: false,
       };
       initialized = true;
     } finally {
+      state = { ...state, isCrawling: false };
       activeCrawlPromise = null;
     }
   })();
@@ -217,14 +240,21 @@ export async function getCrawlerSnapshot(): Promise<{
   scamBlocked: number;
 }> {
   if (!initialized) {
-    await runCrawlCycle();
+    const crawl = runCrawlCycle();
+    // Wait briefly so initial fast wave populates store, without stalling page load for 25s
+    if (jobStore.size === 0) {
+      await Promise.race([
+        crawl,
+        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+      ]);
+    }
   }
   const now = Date.now();
   purgeExpired(now);
 
   return {
     jobs: Array.from(jobStore.values()),
-    crawler: { ...state },
+    crawler: { ...state, isCrawling: activeCrawlPromise !== null },
     expiredPurged: expiredPurgedTotal,
     scamBlocked: scamBlockedTotal,
   };
