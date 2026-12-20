@@ -73,14 +73,14 @@ export async function buildSourceStatusList(keys: RuntimeApiKeys = {}): Promise<
       name: `Autopilot ATS Crawler (${liveAtsCount} Open Settled-Company Career Portals)`,
       configured: true,
       kind: 'ats',
-      note: 'Greenhouse, Lever, Ashby & SmartRecruiters direct company career portals auto-crawled every hour',
+      note: 'Greenhouse, Lever, Ashby & SmartRecruiters direct company career portals auto-crawled every 4 hours',
     },
     {
       id: 'indian-portals',
-      name: 'LinkedIn India · Shine.com (Autopilot Hourly)',
+      name: 'LinkedIn India · Shine.com (Autopilot 4h)',
       configured: true,
       kind: 'portal',
-      note: 'National India & metro public feeds auto-polled every hour across all major Indian hubs (settled companies, <=36h)',
+      note: 'National India & metro public feeds auto-polled every 4 hours across all major Indian hubs (settled companies, <=36h)',
     },
     {
       id: 'yc-hn',
@@ -101,14 +101,14 @@ export async function buildSourceStatusList(keys: RuntimeApiKeys = {}): Promise<
       name: 'Naukri · Glassdoor · Indeed Sanctioned Bridge (Partner APIs)',
       configured: customStats.bridgeConfigured,
       kind: 'aggregator',
-      note: 'Naukri/Glassdoor/Indeed block direct scraping (403/private API); save JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic hourly sweeps',
+      note: 'Naukri/Glassdoor/Indeed block direct scraping (403/private API); save JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic 4-hour sweeps',
     },
     {
       id: 'custom-engine-feeds',
       name: `Custom Public RSS / JSON Feeds (${customStats.customFeedCount} Subscribed)`,
       configured: customStats.customFeedCount > 0 || customStats.totalCustomImportedAccepted > 0,
       kind: 'aggregator',
-      note: 'Optional public RSS/Atom/JSON feeds auto-polled every hour alongside the core engines',
+      note: 'Optional public RSS/Atom/JSON feeds auto-polled every 4 hours alongside the core engines',
     },
   ];
 

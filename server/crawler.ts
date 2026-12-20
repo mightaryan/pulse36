@@ -9,7 +9,7 @@ import { fetchFromSerpApi } from './providers/serpapi.ts';
 import { THIRTY_SIX_HOURS_MS, type ProviderResult, type RuntimeApiKeys } from './providers/types.ts';
 import type { CrawlerStatus, JobPosting } from './types.ts';
 
-export const CRAWL_INTERVAL_MS = 60 * 60 * 1000; // Hourly crawler
+export const CRAWL_INTERVAL_MS = 4 * 60 * 60 * 1000; // Every 4 hours crawler
 const PURGE_SWEEP_MS = 60 * 1000; // Purge >36h jobs continuously every 60s
 
 const jobStore = new Map<string, JobPosting>();
@@ -20,7 +20,7 @@ export function configureCrawlerKeyProvider(fn: () => RuntimeApiKeys): void {
 }
 
 let state: CrawlerStatus = {
-  intervalMinutes: 60,
+  intervalMinutes: 240,
   lastCrawlAt: 0,
   nextCrawlAt: Date.now() + CRAWL_INTERVAL_MS,
   cycleCount: 0,
@@ -31,7 +31,7 @@ let state: CrawlerStatus = {
   isCrawling: false,
 };
 
-const BACKUP_API_COOLDOWN_MS = 3 * 60 * 60 * 1000; // Poll backup SerpApi / JSearch / Adzuna every 3h to protect quota
+const BACKUP_API_COOLDOWN_MS = 4 * 60 * 60 * 1000; // Poll backup SerpApi / JSearch / Adzuna every 4h to match cycle & protect quota
 const BACKUP_HUBS = ['India', 'Bengaluru', 'Pune', 'Hyderabad', 'Delhi NCR', 'Mumbai'];
 let lastBackupApiCrawlAt = 0;
 let backupHubCursor = 0;
@@ -254,7 +254,9 @@ export async function getCrawlerSnapshot(): Promise<{
   expiredPurged: number;
   scamBlocked: number;
 }> {
-  if (!initialized) {
+  const currentNow = Date.now();
+  const needsFreshCrawl = !initialized || (process.env.VERCEL && currentNow - state.lastCrawlAt >= CRAWL_INTERVAL_MS);
+  if (needsFreshCrawl) {
     const crawl = runCrawlCycle();
     // Wait longer on cold serverless invocations so initial wave returns populated jobs immediately
     const waitMs = process.env.VERCEL ? 8500 : 2500;

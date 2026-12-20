@@ -61,7 +61,7 @@ export function createApp() {
       cities: INDIAN_CITIES,
       departments: DEPARTMENTS,
       windowHours: 36,
-      crawlIntervalMinutes: 60,
+      crawlIntervalMinutes: 240,
     });
   });
 
@@ -207,7 +207,7 @@ export function createApp() {
       if (typeof body.payload === 'string' && /^https?:\/\/\S+$/i.test(body.payload.trim())) {
         res.status(400).json({
           error:
-            'This box accepts CSV/JSON data, not a single webpage link. Add public RSS/JSON feeds above to auto-poll hourly (note: Naukri search pages use private APIs and cannot be crawled directly).',
+            'This box accepts CSV/JSON data, not a single webpage link. Add public RSS/JSON feeds above to auto-poll every 4 hours (note: Naukri search pages use private APIs and cannot be crawled directly).',
         });
         return;
       }

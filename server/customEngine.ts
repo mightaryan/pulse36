@@ -112,12 +112,12 @@ export function getCustomEngineStats() {
       {
         portal: 'Open Company ATS Portals (Greenhouse · Lever · Ashby · SmartRecruiters)',
         status: 'live-auto' as const,
-        note: 'Over 220 direct employer career pages polled automatically every hour.',
+        note: 'Over 220 direct employer career pages polled automatically every 4 hours.',
       },
       {
         portal: 'LinkedIn India & Shine.com',
         status: 'live-auto' as const,
-        note: 'National India & metro feeds polled automatically every hour (settled companies, <=36h).',
+        note: 'National India & metro feeds polled automatically every 4 hours (settled companies, <=36h).',
       },
       {
         portal: 'YC & 6 Global Remote Portals',
@@ -127,17 +127,17 @@ export function getCustomEngineStats() {
       {
         portal: 'Custom Public RSS / Atom / JSON Feeds',
         status: customFeeds.length > 0 ? ('live-auto' as const) : ('configurable' as const),
-        note: 'Optional public RSS, Atom, JSON Feed, or Schema.org URLs automatically polled every hour.',
+        note: 'Optional public RSS, Atom, JSON Feed, or Schema.org URLs automatically polled every 4 hours.',
       },
       {
         portal: 'Naukri.com',
         status: 'blocked-public-ssr' as const,
-        note: 'Uses private authenticated client APIs (SSR HTML has 0 listings; RSS 404). Save a JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic hourly Naukri coverage.',
+        note: 'Uses private authenticated client APIs (SSR HTML has 0 listings; RSS 404). Save a JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic 4-hour Naukri coverage.',
       },
       {
         portal: 'Glassdoor & Indeed India',
         status: 'blocked-403' as const,
-        note: 'Return HTTP 403 anti-bot gates to direct server requests (RSS 404). Save a JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic hourly Glassdoor & Indeed coverage.',
+        note: 'Return HTTP 403 anti-bot gates to direct server requests (RSS 404). Save a JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic 4-hour Glassdoor & Indeed coverage.',
       },
     ],
   };

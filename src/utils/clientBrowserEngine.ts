@@ -18,14 +18,14 @@ import type {
   SourceStatus,
 } from '../types';
 
-const HOUR_MS = 60 * 60 * 1000;
+const CRAWL_INTERVAL_MS = 4 * 60 * 60 * 1000;
 const clientStore = new Map<string, JobPosting>();
 
 let clientCrawlPromise: Promise<void> | null = null;
 let clientInitialized = false;
 let clientCycleCount = 0;
 let clientLastCrawlAt = 0;
-let clientNextCrawlAt = Date.now() + HOUR_MS;
+let clientNextCrawlAt = Date.now() + CRAWL_INTERVAL_MS;
 let clientExpiredPurged = 0;
 let clientScamBlocked = 0;
 let clientDuplicatesRemoved = 0;
@@ -435,7 +435,7 @@ async function runClientFallbackCrawl(): Promise<void> {
 
       await portalPromise;
       clientLastCrawlAt = now;
-      clientNextCrawlAt = now + HOUR_MS;
+      clientNextCrawlAt = now + CRAWL_INTERVAL_MS;
       clientCycleCount += 1;
       clientInitialized = true;
     } finally {
@@ -454,7 +454,7 @@ export function getClientFallbackSources(): SourceStatus[] {
       name: `Browser Autopilot ATS Crawler (${liveCount} Open Company Career Portals)`,
       configured: true,
       kind: 'ats',
-      note: 'Greenhouse, Lever, Ashby & SmartRecruiters direct company career portals queried live in-browser every hour',
+      note: 'Greenhouse, Lever, Ashby & SmartRecruiters direct company career portals queried live in-browser every 4 hours',
     },
     {
       id: 'cors-open-portals',
@@ -483,7 +483,7 @@ export async function queryClientFallbackJobs(input: {
   resume?: ResumeProfile | null;
 }): Promise<JobsResponse> {
   const now = Date.now();
-  if (!clientInitialized || now - clientLastCrawlAt >= HOUR_MS) {
+  if (!clientInitialized || now - clientLastCrawlAt >= CRAWL_INTERVAL_MS) {
     const crawl = runClientFallbackCrawl();
     if (clientStore.size === 0) {
       await Promise.race([crawl, new Promise<void>((resolve) => setTimeout(resolve, 2500))]);
@@ -546,7 +546,7 @@ export async function queryClientFallbackJobs(input: {
     sortMode: input.sortMode,
     jobs: ranked,
     crawler: {
-      intervalMinutes: 60,
+      intervalMinutes: 240,
       lastCrawlAt: clientLastCrawlAt,
       nextCrawlAt: clientNextCrawlAt,
       cycleCount: clientCycleCount,
@@ -569,7 +569,7 @@ export async function queryClientFallbackJobs(input: {
 }
 
 export function getClientFallbackMeta() {
-  return { cities: INDIAN_CITIES, departments: DEPARTMENTS, windowHours: 36, crawlIntervalMinutes: 60 };
+  return { cities: INDIAN_CITIES, departments: DEPARTMENTS, windowHours: 36, crawlIntervalMinutes: 240 };
 }
 
 export function getClientFallbackCompanies() {

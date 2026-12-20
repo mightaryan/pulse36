@@ -4,9 +4,9 @@ Pulse36 (**"Just better search"**) is a dark-theme 3D, zero-sign-in Indian job d
 
 ## Key Features
 - **Strict 36-Hour Original Post Expiry**: Every job stays on the platform for at most **36 hours from its original post timestamp**, after which it vanishes automatically on both server and client.
-- **Fully Automatic Hourly Crawler**: Every active engine (ATS portals, Indian & global job boards, Custom Engine feeds, and configured API keys) runs automatically every hour on the server (`60s` expiry purge sweep + `5m` automatic UI sync).
+- **Fully Automatic 4-Hour Crawler**: Every active engine (ATS portals, Indian & global job boards, Custom Engine feeds, and configured API keys) runs automatically every 4 hours on the server (`60s` expiry purge sweep + `5m` automatic UI sync).
 - **808 Curated Companies Registry**: Covers settled **Product-Based** (`314`), **Service-Based** (`226`), and **Startup** (`268`) companies, including **182** live public ATS feeds (`Greenhouse`, `Lever`, `Ashby`, `SmartRecruiters`, `Workable`).
-- **Hourly Multi-Source Crawler**: Automatically polls verified ATS career pages, **LinkedIn India**, **Shine.com**, **Y Combinator**, **RemoteOK**, **WeWorkRemotely**, **Remotive**, **Himalayas**, **Jobicy**, and **Arbeitnow** every 60 minutes.
+- **4-Hour Multi-Source Crawler**: Automatically polls verified ATS career pages, **LinkedIn India**, **Shine.com**, **Y Combinator**, **RemoteOK**, **WeWorkRemotely**, **Remotive**, **Himalayas**, **Jobicy**, and **Arbeitnow** every 4 hours (240 minutes).
 - **Pulse36 Custom Engine & Batch Importer**:
   - Subscribe to custom public **RSS 2.0 / Atom / JSON / Schema.org `JobPosting`** feeds with SSRF validation.
   - Import **CSV / JSON** exports (compatible with `python-jobspy` exports for **Naukri**, **Glassdoor**, **Indeed**, and **LinkedIn**) with automatic 36h pruning, direct apply URL validation, ScamGuard verification, and deduplication.

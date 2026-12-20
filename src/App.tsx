@@ -75,7 +75,7 @@ const FALLBACK_DEPARTMENTS: DepartmentOption[] = [
   { id: 'support', label: 'Customer Success & Support', shortLabel: 'Support' },
 ];
 
-const CLIENT_AUTO_SYNC_MS = 5 * 60 * 1000; // Automatically refreshes view from server memory every 5m while server crawls hourly
+const CLIENT_AUTO_SYNC_MS = 5 * 60 * 1000; // Automatically refreshes view from server memory every 5m while server crawls every 4h
 
 export default function App() {
   const [cities, setCities] = useState<IndianCity[]>(FALLBACK_CITIES);
@@ -250,7 +250,7 @@ export default function App() {
     return () => window.clearInterval(warmId);
   }, [response?.crawler.isCrawling, loadJobs]);
 
-  // Automatically pull fresh jobs into active tab without manual clicks (server crawls externally every 60m)
+  // Automatically pull fresh jobs into active tab without manual clicks (server crawls externally every 4h)
   useEffect(() => {
     const id = window.setInterval(() => {
       void loadJobs();
@@ -395,7 +395,15 @@ export default function App() {
   const totalScamBlocked = response?.stats.scamBlocked || 0;
   const nextCrawlMin = response?.crawler.nextCrawlAt
     ? Math.max(1, Math.ceil((response.crawler.nextCrawlAt - now) / 60000))
-    : 60;
+    : 240;
+  const nextCrawlHours = Math.floor(nextCrawlMin / 60);
+  const nextCrawlRemMin = nextCrawlMin % 60;
+  const nextCrawlLabel =
+    nextCrawlHours > 0
+      ? nextCrawlRemMin > 0
+        ? `${nextCrawlHours}h ${nextCrawlRemMin}m`
+        : `${nextCrawlHours}h`
+      : `${nextCrawlMin}m`;
 
   return (
     <div className="app-shell">
@@ -409,10 +417,10 @@ export default function App() {
             </div>
             <span className="brand-tagline">Just better search</span>
           </div>
-          <span className="crawler-pill" title="All engines and custom feeds crawl automatically every hour">
+          <span className="crawler-pill" title="All engines and custom feeds crawl automatically every 4 hours">
             <span className="pulse-dot" />
             <span className="mono">
-              {response?.crawler.isCrawling ? 'Autopilot Syncing…' : `Autopilot Hourly · ${nextCrawlMin}m`}
+              {response?.crawler.isCrawling ? 'Autopilot Syncing…' : `Autopilot 4h · ${nextCrawlLabel}`}
             </span>
           </span>
         </div>
@@ -446,7 +454,7 @@ export default function App() {
             Fresh Verified Jobs. Last 36 Hours.
           </h1>
           <p className="hero-sub">
-            Just better search — full autopilot: crawls every hour and vanishes every job 36h after original post.
+            Just better search — full autopilot: crawls every 4 hours and vanishes every job 36h after original post.
           </p>
         </div>
 

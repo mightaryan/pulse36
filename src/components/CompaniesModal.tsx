@@ -74,7 +74,7 @@ export function CompaniesModal({ isOpen, onClose }: CompaniesModalProps) {
               <Building2 size={17} color="#38bdf8" /> {companies.length} Company Career Pages
             </h2>
             <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-              {counts.product} Product-Based · {counts.service} Service-Based · {counts.startup} Startups ({counts.live} open ATS feeds crawled hourly)
+              {counts.product} Product-Based · {counts.service} Service-Based · {counts.startup} Startups ({counts.live} open ATS feeds crawled every 4h)
             </p>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close directory">
@@ -133,7 +133,7 @@ export function CompaniesModal({ isOpen, onClose }: CompaniesModalProps) {
                     <span>·</span>
                     {c.liveFeedSupported ? (
                       <span style={{ color: 'var(--emerald)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                        <Radio size={10} /> Hourly Crawl
+                        <Radio size={10} /> 4h Auto-Crawl
                       </span>
                     ) : (
                       <span>Career Portal</span>

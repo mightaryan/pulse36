@@ -172,7 +172,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
         throw new Error('Static host mode active — deploy on Vercel or Node backend (npm start) to configure server API keys.');
       }
       if (!res.ok) throw new Error('Failed to save partner API credentials');
-      setApiFeedback('Partner APIs connected—Pulse36 now includes them automatically in every hourly sweep.');
+      setApiFeedback('Partner APIs connected—Pulse36 now includes them automatically in every 4-hour sweep.');
       await loadEngineStats();
       onKeysSaved();
     } catch (err) {
@@ -253,9 +253,9 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
       const data = await res.json();
       if (!res.ok && !data.feed) throw new Error(data.error || 'Failed to subscribe feed');
       if (data.error) {
-        setFeedFeedback({ text: `Subscribed for hourly autopilot; initial note: ${data.error}`, isError: true });
+        setFeedFeedback({ text: `Subscribed for 4-hour autopilot; initial note: ${data.error}`, isError: true });
       } else {
-        setFeedFeedback({ text: `Subscribed! Auto-polling hourly (${data.importedCount ?? 0} fresh <36h jobs added).` });
+        setFeedFeedback({ text: `Subscribed! Auto-polling every 4h (${data.importedCount ?? 0} fresh <36h jobs added).` });
       }
       setFeedUrl('');
       setFeedLabel('');
@@ -300,7 +300,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                 Pulse36 Autopilot Engine
               </h2>
               <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-                100% automatic hourly sweeps across open portals &amp; career pages · Auto-expires at 36h
+                100% automatic 4-hour sweeps across open portals &amp; career pages · Auto-expires at 36h
               </p>
             </div>
           </div>
@@ -355,7 +355,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                 fontWeight: 600,
               }}
             >
-              Autopilot Running: Server crawls every 60 minutes automatically, removes expired (&gt;36h) posts every 60s, and updates open tabs automatically.
+              Autopilot Running: Server crawls every 4 hours automatically, removes expired (&gt;36h) posts every 60s, and updates open tabs automatically.
             </div>
 
             {(() => {
@@ -445,7 +445,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                   <button type="button" className="btn-apply" onClick={() => setActiveTab('apis')}>
-                    <KeyRound size={13} /> Connect Partner API Once for Hourly Autopilot
+                    <KeyRound size={13} /> Connect Partner API Once for 4h Autopilot
                   </button>
                 </div>
               </div>
@@ -523,7 +523,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
         {activeTab === 'apis' && (
           <form onSubmit={handleSaveKeys} style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
             <div style={{ fontSize: '0.77rem', color: 'var(--ink-secondary)', lineHeight: 1.45 }}>
-              Add your API credentials once (or place them in <code className="mono">.env</code>)—Pulse36 automatically includes <strong>Naukri, Glassdoor, Indeed &amp; LinkedIn</strong> in every hourly autopilot sweep.
+              Add your API credentials once (or place them in <code className="mono">.env</code>)—Pulse36 automatically includes <strong>Naukri, Glassdoor, Indeed &amp; LinkedIn</strong> in every 4-hour autopilot sweep.
             </div>
 
             <div style={{ display: 'grid', gap: 10 }}>
@@ -608,7 +608,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                 Close
               </button>
               <button type="submit" className="btn-apply" disabled={savingKeys}>
-                <KeyRound size={14} /> {savingKeys ? 'Activating…' : 'Enable on Hourly Autopilot'}
+                <KeyRound size={14} /> {savingKeys ? 'Activating…' : 'Enable on 4h Autopilot'}
               </button>
             </div>
           </form>
@@ -634,7 +634,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                   <Link2 size={14} color="#34d399" /> Subscribe Custom Public RSS / Atom / JSON Feed
                 </div>
                 <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
-                  Once added, subscribed feeds run automatically every hour alongside the core 220+ company crawler.
+                  Once added, subscribed feeds run automatically every 4 hours alongside the core 220+ company crawler.
                 </div>
               </div>
 
@@ -681,7 +681,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                 </div>
 
                 <button type="submit" className="btn-apply" disabled={addingFeed}>
-                  <Plus size={13} /> {addingFeed ? 'Subscribing…' : 'Subscribe & Enable Hourly'}
+                  <Plus size={13} /> {addingFeed ? 'Subscribing…' : 'Subscribe & Enable 4h Auto'}
                 </button>
               </div>
 
