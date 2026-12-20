@@ -48,11 +48,12 @@ function dedupeJobs(jobs: JobPosting[]): { unique: JobPosting[]; dropped: number
     if (!existing) {
       bySignature.set(sig, job);
       seenUrls.add(canonUrl);
-    } else if (job.postedAt > existing.postedAt) {
-      bySignature.set(sig, job);
-      seenUrls.add(canonUrl);
-      dropped += 1;
     } else {
+      // Preserve earliest postedAt & strictest 36h expiry across duplicate sources
+      const earliestPostedAt = Math.min(existing.postedAt, job.postedAt);
+      existing.postedAt = earliestPostedAt;
+      existing.expiresAt = earliestPostedAt + THIRTY_SIX_HOURS_MS;
+      seenUrls.add(canonUrl);
       dropped += 1;
     }
   }

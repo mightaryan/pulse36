@@ -69,7 +69,7 @@ const FALLBACK_DEPARTMENTS: DepartmentOption[] = [
   { id: 'support', label: 'Customer Success & Support', shortLabel: 'Support' },
 ];
 
-const HOURLY_SYNC_MS = 60 * 60 * 1000;
+const CLIENT_AUTO_SYNC_MS = 5 * 60 * 1000; // Automatically refreshes view from server memory every 5m while server crawls hourly
 
 export default function App() {
   const [cities, setCities] = useState<IndianCity[]>(FALLBACK_CITIES);
@@ -195,11 +195,11 @@ export default function App() {
     return () => window.clearTimeout(debounce);
   }, [loadJobs]);
 
-  // Hourly crawler UI sync (matches server 60-minute schedule)
+  // Automatically pull fresh jobs into active tab without manual clicks (server crawls externally every 60m)
   useEffect(() => {
     const id = window.setInterval(() => {
       void loadJobs();
-    }, HOURLY_SYNC_MS);
+    }, CLIENT_AUTO_SYNC_MS);
     return () => window.clearInterval(id);
   }, [loadJobs]);
 
@@ -284,11 +284,13 @@ export default function App() {
   }, [savedJobs, now, sortMode]);
 
   const displayedJobs = viewMode === 'saved' ? visibleSavedJobs : activeJobs;
+  const visibleInspectedJob = inspectedJob && now < inspectedJob.expiresAt ? inspectedJob : null;
+  const visibleSharedJob = sharedJob && now < sharedJob.expiresAt ? sharedJob : null;
   const popularCities = useMemo(() => cities.filter((c) => c.tier === 'popular'), [cities]);
 
   // Dynamic SEO structured data (JSON-LD JobPosting ItemList)
   useEffect(() => {
-    document.title = `Pulse36 — ${activeJobs.length} Fresh 36h Jobs in ${city}`;
+    document.title = `Pulse36 — Just better search · ${activeJobs.length} Fresh 36h Jobs in ${city}`;
     const scriptId = 'pulse36-jsonld';
     let script = document.getElementById(scriptId) as HTMLScriptElement | null;
     if (!script) {
@@ -341,12 +343,15 @@ export default function App() {
       <header className="glass-3d-strong top-header">
         <div className="brand-lockup">
           <Pulse24Logo size={34} />
-          <div className="brand-title">
-            Pulse36 <span className="brand-tag">36H LIVE</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <div className="brand-title">
+              Pulse36 <span className="brand-tag">36H LIVE</span>
+            </div>
+            <span className="brand-tagline">Just better search</span>
           </div>
-          <span className="crawler-pill" title="Crawler sweeps open company career pages and job portals every hour">
+          <span className="crawler-pill" title="All engines and custom feeds crawl automatically every hour">
             <span className="pulse-dot" />
-            <span className="mono">Hourly Crawl · {nextCrawlMin}m</span>
+            <span className="mono">Auto Hourly · {nextCrawlMin}m</span>
           </span>
         </div>
 
@@ -379,7 +384,7 @@ export default function App() {
             Fresh Verified Jobs. Last 36 Hours.
           </h1>
           <p className="hero-sub">
-            Click any card to read the full JD and apply directly to its individual job page.
+            Just better search — auto-crawled every hour; every job vanishes cleanly 36h after original post.
           </p>
         </div>
 
@@ -694,17 +699,17 @@ export default function App() {
       )}
 
       <JobDetailDrawer
-        job={inspectedJob}
+        job={visibleInspectedJob}
         now={now}
-        deptLabel={inspectedJob ? deptLabelMap.get(inspectedJob.department) || inspectedJob.department : ''}
-        isSaved={inspectedJob ? savedIds.has(inspectedJob.id) : false}
+        deptLabel={visibleInspectedJob ? deptLabelMap.get(visibleInspectedJob.department) || visibleInspectedJob.department : ''}
+        isSaved={visibleInspectedJob ? savedIds.has(visibleInspectedJob.id) : false}
         onClose={() => setInspectedJob(null)}
         onMarkApplied={handleMarkApplied}
         onToggleSave={handleToggleSave}
         onShare={setSharedJob}
       />
 
-      <ShareJobModal job={sharedJob} now={now} onClose={() => setSharedJob(null)} />
+      <ShareJobModal job={visibleSharedJob} now={now} onClose={() => setSharedJob(null)} />
       <CompaniesModal isOpen={companiesOpen} onClose={() => setCompaniesOpen(false)} />
       <ResumeModal isOpen={resumeOpen} onClose={() => setResumeOpen(false)} onParsed={(profile) => setResume(profile)} />
       <SourcesModal

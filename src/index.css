@@ -131,6 +131,14 @@ textarea {
   gap: 8px;
 }
 
+.brand-tagline {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink-muted);
+  line-height: 1.1;
+}
+
 .brand-tag {
   font-size: 0.65rem;
   font-weight: 700;

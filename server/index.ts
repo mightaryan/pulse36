@@ -6,7 +6,12 @@ import express from 'express';
 import multer from 'multer';
 import { findNearestIndianCity, INDIAN_CITIES } from './cities.ts';
 import { COMPANY_REGISTRY } from './companyRegistry.ts';
-import { ingestCustomEngineJobs, runCrawlCycle, startBackgroundCrawler } from './crawler.ts';
+import {
+  configureCrawlerKeyProvider,
+  ingestCustomEngineJobs,
+  runCrawlCycle,
+  startBackgroundCrawler,
+} from './crawler.ts';
 import {
   fetchSingleCustomFeed,
   getCustomEngineStats,
@@ -107,10 +112,14 @@ app.post('/api/sources', (req, res) => {
   });
 
   const engineStats = getCustomEngineStats();
-  if (engineStats.partnerApis.joobleConfigured || engineStats.partnerApis.careerjetConfigured) {
-    void runCustomEngines(Date.now()).then((r) => {
-      if (r.jobs.length > 0) return ingestCustomEngineJobs(r.jobs, Date.now());
-    });
+  if (
+    keys.rapidApiKey?.trim() ||
+    keys.serpApiKey?.trim() ||
+    (keys.adzunaAppId?.trim() && keys.adzunaAppKey?.trim()) ||
+    engineStats.partnerApis.joobleConfigured ||
+    engineStats.partnerApis.careerjetConfigured
+  ) {
+    void runCrawlCycle();
   }
 
   res.json({
@@ -366,5 +375,6 @@ app.get('/{*splat}', (_req, res, next) => {
 
 app.listen(PORT, '127.0.0.1', () => {
   console.log(`Pulse36 API running at http://127.0.0.1:${PORT}`);
+  configureCrawlerKeyProvider(getActiveKeys);
   startBackgroundCrawler();
 });

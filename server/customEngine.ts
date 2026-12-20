@@ -60,7 +60,24 @@ export interface PartnerEngineKeys {
   serpApiConfigured?: boolean;
 }
 
-const customFeeds: CustomFeedSource[] = [];
+const customFeeds: CustomFeedSource[] = [
+  {
+    id: 'feed-builtin-workingnomads',
+    label: 'WorkingNomads Global Tech JSON',
+    url: 'https://www.workingnomads.com/api/exposed_jobs/',
+    defaultPlatform: 'Custom Feed',
+    onlySettledCompanies: true,
+    addedAt: Date.now(),
+  },
+  {
+    id: 'feed-builtin-rwfa',
+    label: 'RealWorkFromAnywhere Tech RSS',
+    url: 'https://www.realworkfromanywhere.com/rss.xml',
+    defaultPlatform: 'Custom Feed',
+    onlySettledCompanies: true,
+    addedAt: Date.now(),
+  },
+];
 const sessionPartnerKeys: PartnerEngineKeys = {};
 let totalCustomImportedAccepted = 0;
 
@@ -331,13 +348,12 @@ export function parseFlexibleTimestamp(value: unknown, now: number): number | nu
     return now - qty * 30 * 24 * 3600 * 1000;
   }
 
-  // Date-only ISO string (e.g., python-jobspy outputs "YYYY-MM-DD" without time)
+  // Date-only ISO string (e.g., YYYY-MM-DD without time): anchor to 00:00:00 UTC so a job NEVER stays >36h past start of post date
   const dateOnlyMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (dateOnlyMatch) {
     const [, y, m, d] = dateOnlyMatch;
-    // Compare calendar date at end-of-day IST/UTC noon so "yesterday" in JobSpy CSV isn't dropped at 36.1h
-    const utcMidnight = Date.UTC(Number(y), Number(m) - 1, Number(d), 12, 0, 0);
-    return Math.min(utcMidnight, now - 30 * 60 * 1000);
+    const utcStart = Date.UTC(Number(y), Number(m) - 1, Number(d), 0, 0, 0);
+    return Math.min(utcStart, now);
   }
 
   const parsed = Date.parse(raw);
@@ -467,6 +483,7 @@ function toRawCustomJobRow(item: unknown): RawCustomJobRow | null {
   const platformHint = pickField(obj, ['site', 'platform', 'source', 'portal']);
   const postedAtRaw =
     obj.postedAtRaw ??
+    obj.pub_date ??
     obj.date_posted ??
     obj.postedAt ??
     obj.posted_at ??

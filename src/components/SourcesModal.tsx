@@ -289,7 +289,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                 Pulse36 Crawler &amp; Custom Engine Hub
               </h2>
               <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-                Auto-polls open portals hourly + custom RSS/JSON feeds + Naukri/Glassdoor/Indeed batch bridge
+                Runs automatically every hour across open portals, configured APIs &amp; Custom Engine feeds (36h max from original post)
               </p>
             </div>
           </div>
@@ -552,7 +552,7 @@ export function SourcesModal({ isOpen, sources, onClose, onKeysSaved }: SourcesM
                     <Link2 size={14} color="#34d399" /> 2. Custom Public Feed Engine (Hourly Auto-Poll)
                   </div>
                   <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
-                    Subscribe to any public RSS 2.0, Atom, JSON Feed, or Schema.org JobPosting page.
+                    Active feeds auto-crawl every hour automatically — no manual trigger needed. Optional: add any public RSS, Atom, JSON Feed, or Schema.org URL.
                   </div>
                 </div>
                 <button

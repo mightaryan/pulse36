@@ -1,14 +1,23 @@
 import { getLiveAtsRegistry } from './companyRegistry.ts';
 import { canonicalizeApplyUrl, scanLiveApplyUrl } from './linkScanner.ts';
+import { fetchFromAdzuna } from './providers/adzuna.ts';
 import { fetchSingleCareerBoard } from './providers/atsFeeds.ts';
 import { fetchFromIndianJobPortals } from './providers/indianPortalsCrawler.ts';
+import { fetchFromJSearch } from './providers/jsearch.ts';
 import { fetchAllOpenPortals } from './providers/portalCrawler.ts';
-import { THIRTY_SIX_HOURS_MS } from './providers/types.ts';
+import { fetchFromSerpApi } from './providers/serpapi.ts';
+import { THIRTY_SIX_HOURS_MS, type ProviderResult, type RuntimeApiKeys } from './providers/types.ts';
 import type { CrawlerStatus, JobPosting } from './types.ts';
 
 export const CRAWL_INTERVAL_MS = 60 * 60 * 1000; // Hourly crawler
+const PURGE_SWEEP_MS = 60 * 1000; // Purge >36h jobs continuously every 60s
 
 const jobStore = new Map<string, JobPosting>();
+let getRuntimeApiKeys: () => RuntimeApiKeys = () => ({});
+
+export function configureCrawlerKeyProvider(fn: () => RuntimeApiKeys): void {
+  getRuntimeApiKeys = fn;
+}
 
 let state: CrawlerStatus = {
   intervalMinutes: 60,
@@ -40,18 +49,35 @@ async function ingestJobs(candidates: JobPosting[], now: number): Promise<void> 
     existingSigMap.set(buildDedupeSignature(j), id);
   }
 
-  // Dedupe & expiry pre-filter before link scanning
+  // Dedupe & strict 36h expiry lock before link scanning (never extend original post timestamp)
   const toScan: JobPosting[] = [];
   for (const job of candidates) {
-    if (now >= job.expiresAt || now - job.postedAt > THIRTY_SIX_HOURS_MS) {
+    const lockedExpiresAt = Math.min(job.expiresAt, job.postedAt + THIRTY_SIX_HOURS_MS);
+    if (now >= lockedExpiresAt || now - job.postedAt > THIRTY_SIX_HOURS_MS) {
       expiredPurgedTotal += 1;
+      continue;
+    }
+    job.expiresAt = lockedExpiresAt;
+
+    const existingById = jobStore.get(job.id);
+    if (existingById) {
+      // Never extend expiresAt on re-crawl; keep earliest original postedAt
+      const originalPostedAt = Math.min(existingById.postedAt, job.postedAt);
+      const originalExpiresAt = originalPostedAt + THIRTY_SIX_HOURS_MS;
+      if (now >= originalExpiresAt || now - originalPostedAt > THIRTY_SIX_HOURS_MS) {
+        jobStore.delete(job.id);
+        expiredPurgedTotal += 1;
+      } else {
+        existingById.postedAt = originalPostedAt;
+        existingById.expiresAt = originalExpiresAt;
+      }
       continue;
     }
 
     const canonUrl = canonicalizeApplyUrl(job.applyUrl);
     const sig = buildDedupeSignature(job);
 
-    if (existingUrlSet.has(canonUrl) && !jobStore.has(job.id)) {
+    if (existingUrlSet.has(canonUrl)) {
       state.duplicatesRemoved += 1;
       continue;
     }
@@ -109,10 +135,21 @@ export async function runCrawlCycle(): Promise<void> {
       const batchSize = 20;
       const incoming: JobPosting[] = [];
 
-      // Crawl open portals, Indian job portals (Shine + LinkedIn) & custom engines alongside ATS boards
+      // Crawl open portals, Indian job portals (Shine + LinkedIn), custom engines & configured API keys automatically every hour
       const portalPromise = fetchAllOpenPortals(now);
       const indianPortalsPromise = fetchFromIndianJobPortals(now);
       const customEnginesPromise = import('./customEngine.ts').then((m) => m.runCustomEngines(now));
+      const keys = getRuntimeApiKeys();
+      const apiTasks: Array<Promise<ProviderResult>> = [];
+      if (keys.rapidApiKey?.trim()) {
+        apiTasks.push(fetchFromJSearch({ city: 'India', query: '', now }, keys.rapidApiKey.trim()));
+      }
+      if (keys.serpApiKey?.trim()) {
+        apiTasks.push(fetchFromSerpApi({ city: 'India', query: '', now }, keys.serpApiKey.trim()));
+      }
+      if (keys.adzunaAppId?.trim() && keys.adzunaAppKey?.trim()) {
+        apiTasks.push(fetchFromAdzuna({ city: 'India', query: '', now }, keys.adzunaAppId.trim(), keys.adzunaAppKey.trim()));
+      }
 
       for (let i = 0; i < allBoards.length; i += batchSize) {
         const chunk = allBoards.slice(i, i + batchSize);
@@ -124,12 +161,13 @@ export async function runCrawlCycle(): Promise<void> {
         }
       }
 
-      const [portalRes, indianRes, customRes] = await Promise.all([
+      const [portalRes, indianRes, customRes, ...apiResults] = await Promise.all([
         portalPromise,
         indianPortalsPromise,
         customEnginesPromise,
+        ...apiTasks,
       ]);
-      for (const r of [portalRes, indianRes, customRes]) {
+      for (const r of [portalRes, indianRes, customRes, ...apiResults]) {
         incoming.push(...r.jobs);
         scamBlockedTotal += r.scamBlocked;
         expiredPurgedTotal += r.expiredSkipped;
@@ -160,10 +198,16 @@ export async function ingestCustomEngineJobs(candidates: JobPosting[], now = Dat
 
 export function startBackgroundCrawler(): void {
   void runCrawlCycle();
-  const timer = setInterval(() => {
+  const crawlTimer = setInterval(() => {
     void runCrawlCycle();
   }, CRAWL_INTERVAL_MS);
-  timer.unref();
+  crawlTimer.unref();
+
+  // Continuously vanish >36h jobs from original post time every 60s
+  const purgeTimer = setInterval(() => {
+    purgeExpired(Date.now());
+  }, PURGE_SWEEP_MS);
+  purgeTimer.unref();
 }
 
 export async function getCrawlerSnapshot(): Promise<{

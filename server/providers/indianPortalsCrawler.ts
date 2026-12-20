@@ -242,6 +242,8 @@ async function fetchLinkedInDetail(url: string): Promise<string | null> {
   }
 }
 
+let linkedInCityOffset = 0;
+
 async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
   const jobs: JobPosting[] = [];
   let expiredSkipped = 0;
@@ -258,10 +260,14 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
   }> = [];
   const seenUrls = new Set<string>();
 
-  // Polite sequential crawl with 1.8s delay so LinkedIn public SEO pages don't rate-limit
-  for (let idx = 0; idx < LINKEDIN_CITIES.length; idx += 1) {
-    if (idx > 0) await sleep(1800);
-    const { slug, canonicalCity } = LINKEDIN_CITIES[idx];
+  const offset = linkedInCityOffset % LINKEDIN_CITIES.length;
+  linkedInCityOffset += 2;
+  const orderedCities = [...LINKEDIN_CITIES.slice(offset), ...LINKEDIN_CITIES.slice(0, offset)];
+
+  // Polite sequential crawl with 2s spacing & city rotation across hourly cycles
+  for (let idx = 0; idx < orderedCities.length; idx += 1) {
+    if (idx > 0) await sleep(2000);
+    const { slug, canonicalCity } = orderedCities[idx];
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6500);
 

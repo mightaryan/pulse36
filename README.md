@@ -1,9 +1,10 @@
-# Pulse36 — Live 36-Hour Indian Job Aggregator & Custom Engine
+# Pulse36 — Just better search
 
-Pulse36 is a dark-theme 3D, zero-sign-in job discovery portal focused on verified job openings posted within the last **36 hours** across major Indian cities and Remote (India).
+Pulse36 (**"Just better search"**) is a dark-theme 3D, zero-sign-in Indian job discovery portal surfacing verified openings posted within the last **36 hours** across major Indian cities and Remote (India).
 
 ## Key Features
-- **Strict 36-Hour Expiry**: Older openings (`>36h`) are automatically purged on the server and client so only fresh postings remain visible.
+- **Strict 36-Hour Original Post Expiry**: Every job stays on the platform for at most **36 hours from its original post timestamp**, after which it vanishes automatically on both server and client.
+- **Fully Automatic Hourly Crawler**: Every active engine (ATS portals, Indian & global job boards, Custom Engine feeds, and configured API keys) runs automatically every hour on the server (`60s` expiry purge sweep + `5m` automatic UI sync).
 - **808 Curated Companies Registry**: Covers settled **Product-Based** (`314`), **Service-Based** (`226`), and **Startup** (`268`) companies, including **182** live public ATS feeds (`Greenhouse`, `Lever`, `Ashby`, `SmartRecruiters`, `Workable`).
 - **Hourly Multi-Source Crawler**: Automatically polls verified ATS career pages, **LinkedIn India**, **Shine.com**, **Y Combinator**, **RemoteOK**, **WeWorkRemotely**, **Remotive**, **Himalayas**, **Jobicy**, and **Arbeitnow** every 60 minutes.
 - **Pulse36 Custom Engine & Batch Importer**:
