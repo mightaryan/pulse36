@@ -91,26 +91,36 @@ export async function buildSourceStatusList(keys: RuntimeApiKeys = {}): Promise<
     },
     {
       id: 'remote-portals',
-      name: 'RemoteOK · WeWorkRemotely · Remotive · Himalayas · Jobicy · Arbeitnow',
+      name: 'RemoteOK · WeWorkRemotely · Remotive',
       configured: true,
       kind: 'portal',
       note: 'Auto-filtered strictly to popular & settled companies in our 800+ registry (<=36h)',
     },
     {
-      id: 'naukri-glassdoor-indeed-bridge',
-      name: 'Naukri · Glassdoor · Indeed Sanctioned Bridge (Partner APIs)',
-      configured: customStats.bridgeConfigured,
-      kind: 'aggregator',
-      note: 'Naukri/Glassdoor/Indeed block direct scraping (403/private API); save JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic 4-hour sweeps',
+      id: 'apac-remote-portals',
+      name: 'Himalayas · Jobicy · Arbeitnow',
+      configured: true,
+      kind: 'portal',
+      note: 'Global & APAC tech feeds auto-filtered to settled employers every 4 hours (<=36h)',
     },
     {
       id: 'custom-engine-feeds',
-      name: `Custom Public RSS / JSON Feeds (${customStats.customFeedCount} Subscribed)`,
+      name: `Public RSS / JSON Feed Crawler (${customStats.customFeedCount} Active)`,
       configured: customStats.customFeedCount > 0 || customStats.totalCustomImportedAccepted > 0,
       kind: 'aggregator',
-      note: 'Optional public RSS/Atom/JSON feeds auto-polled every 4 hours alongside the core engines',
+      note: 'Built-in open RSS & JSON job feeds auto-polled every 4 hours alongside core engines',
     },
   ];
+
+  if (customStats.bridgeConfigured) {
+    sources.push({
+      id: 'naukri-glassdoor-indeed-bridge',
+      name: 'Naukri · Glassdoor · Indeed Bridge (Autopilot 4h)',
+      configured: true,
+      kind: 'aggregator',
+      note: 'Multi-portal Google Jobs bridge running automatically every 4 hours via server configuration',
+    });
+  }
 
   if (hasJSearch) {
     sources.push({

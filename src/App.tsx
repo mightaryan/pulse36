@@ -800,7 +800,6 @@ export default function App() {
         isOpen={sourcesOpen}
         sources={response?.sources || []}
         onClose={() => setSourcesOpen(false)}
-        onKeysSaved={() => void loadJobs()}
       />
     </div>
   );

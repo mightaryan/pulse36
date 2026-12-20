@@ -7,10 +7,9 @@ Pulse36 (**"Just better search"**) is a dark-theme 3D, zero-sign-in Indian job d
 - **Fully Automatic 4-Hour Crawler**: Every active engine (ATS portals, Indian & global job boards, Custom Engine feeds, and configured API keys) runs automatically every 4 hours on the server (`60s` expiry purge sweep + `5m` automatic UI sync).
 - **808 Curated Companies Registry**: Covers settled **Product-Based** (`314`), **Service-Based** (`226`), and **Startup** (`268`) companies, including **182** live public ATS feeds (`Greenhouse`, `Lever`, `Ashby`, `SmartRecruiters`, `Workable`).
 - **4-Hour Multi-Source Crawler**: Automatically polls verified ATS career pages, **LinkedIn India**, **Shine.com**, **Y Combinator**, **RemoteOK**, **WeWorkRemotely**, **Remotive**, **Himalayas**, **Jobicy**, and **Arbeitnow** every 4 hours (240 minutes).
-- **Pulse36 Custom Engine & Batch Importer**:
-  - Subscribe to custom public **RSS 2.0 / Atom / JSON / Schema.org `JobPosting`** feeds with SSRF validation.
-  - Import **CSV / JSON** exports (compatible with `python-jobspy` exports for **Naukri**, **Glassdoor**, **Indeed**, and **LinkedIn**) with automatic 36h pruning, direct apply URL validation, ScamGuard verification, and deduplication.
-  - Configure optional sanctioned partner APIs (**JSearch**, **SerpApi**, **Jooble**, **Careerjet**, **Adzuna**) via environment variables or the in-app **Engines** modal.
+- **Pulse36 Automatic RSS/JSON & Bridge Engine**:
+  - Automatically polls built-in open **JSON / RSS** feeds (`WorkingNomads`, `RealWorkFromAnywhere`) alongside **Direct ATS**, **LinkedIn India**, **Shine.com**, **Y Combinator**, and global remote feeds—zero manual configuration needed.
+  - Programmatic REST endpoints (`POST /api/engines/feeds`, `POST /api/engines/import`) and optional server environment variables (`SERPAPI_KEY`, `RAPIDAPI_KEY`, `JOOBLE_API_KEY`, `CAREERJET_AFFID`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`) integrate automatically on the 4-hour server sweep.
 - **Citywise Filtering & Resume Matching**: Local-first city filtering across Pune, Delhi NCR, Hyderabad, Bengaluru, Mumbai, Lucknow, Chennai, Kolkata, Ahmedabad, and Remote (India), plus client-side resume parsing (`PDF`, `DOCX`, `TXT`) with zero sign-in required.
 - **Direct Apply Links & Structured JD Drawer**: Rejects generic career homepages and search-result links in favor of direct job post URLs, paired with parsed Overview / Responsibilities / Requirements summaries, Save bookmarks, and Share modals.
 

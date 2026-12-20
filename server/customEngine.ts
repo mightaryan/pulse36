@@ -60,7 +60,24 @@ export interface PartnerEngineKeys {
   serpApiConfigured?: boolean;
 }
 
-const customFeeds: CustomFeedSource[] = [];
+const customFeeds: CustomFeedSource[] = [
+  {
+    id: 'feed-builtin-workingnomads',
+    label: 'WorkingNomads Global Tech JSON',
+    url: 'https://www.workingnomads.com/api/exposed_jobs/',
+    defaultPlatform: 'Custom Feed',
+    onlySettledCompanies: true,
+    addedAt: 0,
+  },
+  {
+    id: 'feed-builtin-rwfa',
+    label: 'RealWorkFromAnywhere Tech RSS',
+    url: 'https://www.realworkfromanywhere.com/rss.xml',
+    defaultPlatform: 'Custom Feed',
+    onlySettledCompanies: true,
+    addedAt: 0,
+  },
+];
 const sessionPartnerKeys: PartnerEngineKeys = {};
 let totalCustomImportedAccepted = 0;
 
@@ -127,17 +144,21 @@ export function getCustomEngineStats() {
       {
         portal: 'Custom Public RSS / Atom / JSON Feeds',
         status: customFeeds.length > 0 ? ('live-auto' as const) : ('configurable' as const),
-        note: 'Optional public RSS, Atom, JSON Feed, or Schema.org URLs automatically polled every 4 hours.',
+        note: 'Built-in open RSS & JSON feeds polled automatically every 4 hours alongside core engines.',
       },
       {
         portal: 'Naukri.com',
-        status: 'blocked-public-ssr' as const,
-        note: 'Uses private authenticated client APIs (SSR HTML has 0 listings; RSS 404). Save a JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic 4-hour Naukri coverage.',
+        status: isNaukriGlassdoorBridgeConfigured() ? ('live-auto' as const) : ('blocked-public-ssr' as const),
+        note: isNaukriGlassdoorBridgeConfigured()
+          ? 'Included automatically in 4-hour server sweeps via Google Jobs & JSearch bridge.'
+          : 'Uses private authenticated client APIs (SSR HTML has 0 listings; RSS 404). Covered automatically when server bridge env vars are configured.',
       },
       {
         portal: 'Glassdoor & Indeed India',
-        status: 'blocked-403' as const,
-        note: 'Return HTTP 403 anti-bot gates to direct server requests (RSS 404). Save a JSearch, SerpApi, Jooble, or Careerjet key once in Partner APIs for automatic 4-hour Glassdoor & Indeed coverage.',
+        status: isNaukriGlassdoorBridgeConfigured() ? ('live-auto' as const) : ('blocked-403' as const),
+        note: isNaukriGlassdoorBridgeConfigured()
+          ? 'Included automatically in 4-hour server sweeps via SerpApi & JSearch bridge.'
+          : 'Direct server scraping is blocked (HTTP 403 / RSS 404). Covered automatically when server bridge env vars are configured.',
       },
     ],
   };
