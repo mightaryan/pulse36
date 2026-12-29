@@ -3241,11 +3241,11 @@ async function fetchLinkedInJobs(now, onBatch) {
   const rotatedExtra = [...rotPool.slice(offset), ...rotPool.slice(0, offset)];
   const orderedHubs = isServerless ? [
     { url: "https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600", canonicalCity: "Remote (India)" },
-    ...coreRoleHubs.map((r) => ({
+    ...coreRoleHubs.slice(0, 5).map((r) => ({
       url: `https://www.linkedin.com/jobs/${r.slug}?f_TPR=r129600`,
       canonicalCity: r.canonicalCity
     })),
-    ...rotatedExtra.slice(0, 4)
+    ...rotatedExtra.slice(0, 2)
   ] : [
     { url: "https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600", canonicalCity: "Remote (India)" },
     ...LINKEDIN_ROLE_HUBS.map((r) => ({
@@ -3257,11 +3257,12 @@ async function fetchLinkedInJobs(now, onBatch) {
       canonicalCity: c.canonicalCity
     }))
   ];
-  const waveSize = isServerless ? 4 : 3;
-  const waveDelayMs = isServerless ? 160 : 450;
-  const fetchTimeoutMs = isServerless ? 2800 : 6e3;
+  const waveSize = isServerless ? 2 : 3;
+  const waveDelayMs = isServerless ? 220 : 450;
+  const fetchTimeoutMs = isServerless ? 2900 : 6e3;
   let detailBudget = isServerless ? 0 : 8;
   let primaryCardHits = 0;
+  let hit429InWave = false;
   const processHub = async (hub) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), fetchTimeoutMs);
@@ -3270,6 +3271,10 @@ async function fetchLinkedInJobs(now, onBatch) {
         headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0" },
         signal: controller.signal
       });
+      if (res.status === 429) {
+        hit429InWave = true;
+        return;
+      }
       if (!res.ok) return;
       const html = await res.text();
       primaryCardHits += (html.match(/base-search-card__title/g) || []).length;
@@ -3330,7 +3335,9 @@ ${description}`)
   };
   for (let i = 0; i < orderedHubs.length; i += waveSize) {
     if (i > 0) await sleep(waveDelayMs);
+    hit429InWave = false;
     await Promise.all(orderedHubs.slice(i, i + waveSize).map((hub) => processHub(hub)));
+    if (isServerless && hit429InWave) break;
   }
   if (primaryCardHits === 0) {
     const guestHubs = [
@@ -4651,7 +4658,7 @@ async function runCrawlCycle(forceBackupRefresh = false) {
       const allBoards = getLiveAtsRegistry();
       const isVercel = Boolean(process.env.VERCEL);
       const batchSize = isVercel ? 115 : 45;
-      const atsDeadlineAt = now + 6800;
+      const atsDeadlineAt = now + 7e3;
       const portalPromise = fetchAllOpenPortals(now, async (r) => {
         scamBlockedTotal += r.scamBlocked;
         expiredPurgedTotal += r.expiredSkipped;
@@ -4722,7 +4729,7 @@ async function runCrawlCycle(forceBackupRefresh = false) {
       if (isVercel) {
         await Promise.race([
           allWaves,
-          new Promise((resolve) => setTimeout(resolve, 7800))
+          new Promise((resolve) => setTimeout(resolve, 8e3))
         ]);
       } else {
         await allWaves;
@@ -4752,7 +4759,7 @@ async function getCrawlerSnapshot() {
   const needsFreshCrawl = !initialized || process.env.VERCEL && currentNow - state.lastCrawlAt >= CRAWL_INTERVAL_MS;
   if (needsFreshCrawl) {
     const crawl = runCrawlCycle();
-    const waitMs = process.env.VERCEL ? 8400 : 2500;
+    const waitMs = process.env.VERCEL ? 8600 : 2500;
     if (jobStore.size === 0 || process.env.VERCEL) {
       await Promise.race([
         crawl,

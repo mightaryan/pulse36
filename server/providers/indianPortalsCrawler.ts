@@ -378,11 +378,11 @@ async function fetchLinkedInJobs(
   const orderedHubs: Array<{ url: string; canonicalCity: string }> = isServerless
     ? [
         { url: 'https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600', canonicalCity: 'Remote (India)' },
-        ...coreRoleHubs.map((r) => ({
+        ...coreRoleHubs.slice(0, 5).map((r) => ({
           url: `https://www.linkedin.com/jobs/${r.slug}?f_TPR=r129600`,
           canonicalCity: r.canonicalCity,
         })),
-        ...rotatedExtra.slice(0, 4),
+        ...rotatedExtra.slice(0, 2),
       ]
     : [
         { url: 'https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600', canonicalCity: 'Remote (India)' },
@@ -396,12 +396,14 @@ async function fetchLinkedInJobs(
         })),
       ];
 
-  // Vercel: 3 fast waves of 4 (~4.2s total, zero detail blocking). Local: polite waves of 3 across all 27 hubs.
-  const waveSize = isServerless ? 4 : 3;
-  const waveDelayMs = isServerless ? 160 : 450;
-  const fetchTimeoutMs = isServerless ? 2800 : 6000;
+  // Vercel: gentle 2-concurrent waves (avoids AWS IP 429 burst), 8 high-yield hubs (~5.5s, zero detail blocking).
+  // Local: polite waves of 3 across all 27 hubs.
+  const waveSize = isServerless ? 2 : 3;
+  const waveDelayMs = isServerless ? 220 : 450;
+  const fetchTimeoutMs = isServerless ? 2900 : 6000;
   let detailBudget = isServerless ? 0 : 8;
   let primaryCardHits = 0;
+  let hit429InWave = false;
 
   const processHub = async (hub: { url: string; canonicalCity: string }) => {
     const controller = new AbortController();
@@ -411,6 +413,10 @@ async function fetchLinkedInJobs(
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0' },
         signal: controller.signal,
       });
+      if (res.status === 429) {
+        hit429InWave = true;
+        return;
+      }
       if (!res.ok) return;
       const html = await res.text();
       primaryCardHits += (html.match(/base-search-card__title/g) || []).length;
@@ -485,7 +491,9 @@ async function fetchLinkedInJobs(
 
   for (let i = 0; i < orderedHubs.length; i += waveSize) {
     if (i > 0) await sleep(waveDelayMs);
+    hit429InWave = false;
     await Promise.all(orderedHubs.slice(i, i + waveSize).map((hub) => processHub(hub)));
+    if (isServerless && hit429InWave) break;
   }
 
   // Fallback to LinkedIn public jobs-guest search API if slug pages were throttled or returned 0 cards

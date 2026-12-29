@@ -142,7 +142,7 @@ export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
       const allBoards = getLiveAtsRegistry();
       const isVercel = Boolean(process.env.VERCEL);
       const batchSize = isVercel ? 115 : 45;
-      const atsDeadlineAt = now + 6800;
+      const atsDeadlineAt = now + 7000;
 
       // Stream every wave incrementally so serverless deploys capture ALL engines cleanly before budget
       const portalPromise = fetchAllOpenPortals(now, async (r) => {
@@ -224,10 +224,10 @@ export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
 
       const allWaves = Promise.allSettled([portalPromise, customEnginesPromise, apiPromise, atsPromise, indianPortalsPromise]);
       if (isVercel) {
-        // Seal cleanly inside ~7.8s on Vercel so Hobby 10s & Pro 30s functions never hang or timeout
+        // Seal cleanly inside ~8.0s on Vercel so Hobby 10s & Pro 30s functions never hang or timeout
         await Promise.race([
           allWaves,
-          new Promise<void>((resolve) => setTimeout(resolve, 7800)),
+          new Promise<void>((resolve) => setTimeout(resolve, 8000)),
         ]);
       } else {
         await allWaves;
@@ -281,8 +281,8 @@ export async function getCrawlerSnapshot(): Promise<{
   const needsFreshCrawl = !initialized || (process.env.VERCEL && currentNow - state.lastCrawlAt >= CRAWL_INTERVAL_MS);
   if (needsFreshCrawl) {
     const crawl = runCrawlCycle();
-    // On Vercel serverless, wait up to 8.4s (crawl seals at 7.8s) so cold start never hits 10s Hobby timeout
-    const waitMs = process.env.VERCEL ? 8400 : 2500;
+    // On Vercel serverless, wait up to 8.6s (crawl seals at 8.0s) so cold start never hits 10s Hobby timeout
+    const waitMs = process.env.VERCEL ? 8600 : 2500;
     if (jobStore.size === 0 || process.env.VERCEL) {
       await Promise.race([
         crawl,
