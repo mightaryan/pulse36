@@ -78,10 +78,11 @@ export function CompanyAbstractMark({
         style={{
           width: size,
           height: size,
-          borderRadius: 12,
-          background: 'rgba(255, 255, 255, 0.96)',
-          border: '1px solid rgba(255, 255, 255, 0.35)',
-          boxShadow: '0 8px 18px -8px rgba(0, 0, 0, 0.55)',
+          borderRadius: 15,
+          background: 'linear-gradient(145deg, #ffffff, #e2e8f0)',
+          border: '1px solid rgba(255, 255, 255, 0.55)',
+          boxShadow:
+            'inset 0 2px 3px rgba(255, 255, 255, 0.9), inset 0 -3px 6px rgba(148, 163, 184, 0.45), 0 8px 18px -6px rgba(2, 6, 23, 0.65)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -164,12 +165,13 @@ export function PlatformMark({ platform }: { platform: JobPlatform }) {
         display: 'inline-flex',
         alignItems: 'center',
         gap: '5px',
-        padding: '2px 7px 2px 3px',
+        padding: '3px 8px 3px 4px',
         borderRadius: '999px',
         background: s.bg,
         color: s.color,
         fontSize: '0.68rem',
         fontWeight: 700,
+        boxShadow: 'inset 0 1px 2px rgba(255, 255, 255, 0.16), inset 0 -2px 4px rgba(0, 0, 0, 0.35)',
         flexShrink: 0,
       }}
     >

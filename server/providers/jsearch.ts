@@ -65,7 +65,7 @@ export async function fetchFromJSearch(
   url.searchParams.set('query', queryText);
   url.searchParams.set('page', '1');
   url.searchParams.set('num_pages', '1');
-  url.searchParams.set('date_posted', '3days');
+  url.searchParams.set('date_posted', 'today');
   url.searchParams.set('country', 'in');
 
   const controller = new AbortController();

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Bookmark, ChevronLeft, ChevronRight, Clock, Pause, Play, Share2, ShieldCheck, Sparkles } from 'lucide-react';
-import type { CompanyCategory, RankedJob } from '../types';
+import type { CompanyCategory, JobPlatform, RankedJob } from '../types';
 import { formatPostedAgo, formatRemainingTtl, getTtlClass } from '../utils/time';
 import { CompanyAbstractMark, PlatformMark } from './AbstractLogo';
 
@@ -16,6 +16,59 @@ interface SpotlightCarouselProps {
 const CYCLE_DURATION_MS = 30_000;
 const TICK_MS = 250;
 
+const SPOTLIGHT_PLATFORM_PRIORITY: JobPlatform[] = [
+  'Naukri',
+  'LinkedIn',
+  'Glassdoor',
+  'Indeed',
+  'Shine',
+  'Direct ATS',
+  'Y Combinator',
+  'Arbeitnow',
+  'Jobicy',
+  'RemoteOK',
+  'Himalayas',
+  'Remotive',
+  'WeWorkRemotely',
+  'Custom Feed',
+];
+
+function buildDiverseSpotlightPool(jobs: RankedJob[], limit = 8): RankedJob[] {
+  if (jobs.length <= 1) return jobs;
+
+  const byPlatform = new Map<JobPlatform, RankedJob[]>();
+  for (const job of jobs) {
+    const bucket = byPlatform.get(job.platform);
+    if (bucket) bucket.push(job);
+    else byPlatform.set(job.platform, [job]);
+  }
+
+  const orderedPlatforms: JobPlatform[] = [
+    ...SPOTLIGHT_PLATFORM_PRIORITY.filter((p) => byPlatform.has(p)),
+    ...[...byPlatform.keys()].filter((p) => !SPOTLIGHT_PLATFORM_PRIORITY.includes(p)),
+  ];
+
+  const picked: RankedJob[] = [];
+  const cursors = new Map<JobPlatform, number>();
+  let progress = true;
+
+  while (picked.length < limit && progress) {
+    progress = false;
+    for (const plat of orderedPlatforms) {
+      if (picked.length >= limit) break;
+      const list = byPlatform.get(plat) || [];
+      const idx = cursors.get(plat) || 0;
+      if (idx < list.length) {
+        picked.push(list[idx]);
+        cursors.set(plat, idx + 1);
+        progress = true;
+      }
+    }
+  }
+
+  return picked;
+}
+
 const CATEGORY_UI: Record<CompanyCategory, { label: string; cls: string }> = {
   product: { label: 'Product-Based', cls: 'cat-badge-product' },
   service: { label: 'Service-Based', cls: 'cat-badge-service' },
@@ -30,7 +83,7 @@ export function SpotlightCarousel({
   onToggleSave,
   onShare,
 }: SpotlightCarouselProps) {
-  const spotlightPool = jobs.slice(0, 8);
+  const spotlightPool = useMemo(() => buildDiverseSpotlightPool(jobs, 8), [jobs]);
   const [index, setIndex] = useState(0);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [isPaused, setIsPaused] = useState(false);

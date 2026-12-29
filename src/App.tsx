@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  Globe,
   LocateFixed,
   MapPin,
   Radio,
@@ -33,10 +34,21 @@ import type {
   DepartmentId,
   DepartmentOption,
   IndianCity,
+  JobPlatform,
   JobsResponse,
   RankedJob,
   ResumeProfile,
 } from './types';
+
+const PLATFORM_FILTERS: Array<{ id: 'all' | JobPlatform; label: string }> = [
+  { id: 'all', label: 'All Platforms' },
+  { id: 'LinkedIn', label: 'LinkedIn' },
+  { id: 'Naukri', label: 'Naukri.com' },
+  { id: 'Glassdoor', label: 'Glassdoor' },
+  { id: 'Indeed', label: 'Indeed' },
+  { id: 'Shine', label: 'Shine.com' },
+  { id: 'Direct ATS', label: 'Direct ATS Career Pages' },
+];
 
 const COMPANY_CATEGORIES: Array<{ id: 'all' | CompanyCategory; label: string }> = [
   { id: 'all', label: 'All' },
@@ -83,6 +95,7 @@ export default function App() {
 
   const [city, setCity] = useState<string>(() => localStorage.getItem('p36_city') || 'All India');
   const [department, setDepartment] = useState<DepartmentId>('all');
+  const [platform, setPlatform] = useState<'all' | JobPlatform>('all');
   const [companyCategory, setCompanyCategory] = useState<'all' | CompanyCategory>('all');
   const [includeRemote, setIncludeRemote] = useState(true);
   const [query, setQuery] = useState('');
@@ -184,7 +197,7 @@ export default function App() {
         body: JSON.stringify({
           city,
           department,
-          platform: 'all',
+          platform,
           companyCategory,
           includeRemote,
           query,
@@ -196,6 +209,7 @@ export default function App() {
         const fallbackData = await queryClientFallbackJobs({
           city,
           department,
+          platform,
           companyCategory,
           includeRemote,
           query,
@@ -218,6 +232,7 @@ export default function App() {
         const fallbackData = await queryClientFallbackJobs({
           city,
           department,
+          platform,
           companyCategory,
           includeRemote,
           query,
@@ -232,7 +247,7 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  }, [city, department, companyCategory, includeRemote, query, sortMode, resume]);
+  }, [city, department, platform, companyCategory, includeRemote, query, sortMode, resume]);
 
   useEffect(() => {
     const debounce = window.setTimeout(() => {
@@ -521,7 +536,7 @@ export default function App() {
                 setLocationHint(null);
               }}
             >
-              <option value="All India">All India (Popular Cities)</option>
+              <option value="All India">All India</option>
               {cities.map((c) => (
                 <option key={c.name} value={c.name}>
                   {c.name} — {c.state}
@@ -539,7 +554,25 @@ export default function App() {
             >
               {departments.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.label}
+                  {d.id === 'all' ? 'All Roles' : d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="field-box">
+            <Globe size={15} color="#34d399" />
+            <select
+              aria-label="Select platform"
+              value={platform}
+              onChange={(e) => {
+                setPlatform(e.target.value as 'all' | JobPlatform);
+                setViewMode('feed');
+              }}
+            >
+              {PLATFORM_FILTERS.map((pf) => (
+                <option key={pf.id} value={pf.id}>
+                  {pf.label}
                 </option>
               ))}
             </select>
@@ -753,6 +786,11 @@ export default function App() {
                 {department !== 'all' && (
                   <button type="button" className="btn-ghost" onClick={() => setDepartment('all')}>
                     Reset Department
+                  </button>
+                )}
+                {platform !== 'all' && (
+                  <button type="button" className="btn-ghost" onClick={() => setPlatform('all')}>
+                    All Platforms
                   </button>
                 )}
                 {companyCategory !== 'all' && (

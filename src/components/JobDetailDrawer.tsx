@@ -46,6 +46,7 @@ export function JobDetailDrawer({
   return (
     <div className="drawer-overlay" onClick={onClose}>
       <aside className="drawer-panel" onClick={(e) => e.stopPropagation()} aria-label="Job description details">
+        <div className="drawer-grabber" aria-hidden="true" />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <PlatformMark platform={job.platform} />
@@ -206,18 +207,7 @@ export function JobDetailDrawer({
           )}
         </div>
 
-        <div
-          style={{
-            marginTop: 'auto',
-            paddingTop: 14,
-            borderTop: '1px solid rgba(148,163,184,0.14)',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
-        >
+        <div className="drawer-footer-bar">
           <div style={{ display: 'flex', gap: 6 }}>
             <button
               type="button"

@@ -927,19 +927,84 @@ export function getLiveAtsRegistry(): CompanyDirectoryItem[] {
 const SETTLED_NAME_MAP = new Map<string, CompanyDirectoryItem>();
 for (const c of COMPANY_REGISTRY) {
   const norm = c.name.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]/g, '');
-  if (norm.length >= 3) SETTLED_NAME_MAP.set(norm, c);
+  if (norm.length >= 2) SETTLED_NAME_MAP.set(norm, c);
+}
+
+const COMPANY_ALIASES: Record<string, string> = {
+  tcs: 'Tata Consultancy Services (TCS)',
+  tataconsultancyservices: 'Tata Consultancy Services (TCS)',
+  tataconsultancy: 'Tata Consultancy Services (TCS)',
+  ey: 'EY India',
+  ernstyoung: 'EY India',
+  ernstandyoung: 'EY India',
+  ibm: 'IBM Consulting India',
+  internationalbusinessmachines: 'IBM Consulting India',
+  hcl: 'HCLTech',
+  hcltechnologies: 'HCLTech',
+  sap: 'SAP Labs India',
+  pwc: 'PwC India',
+  pricewaterhousecoopers: 'PwC India',
+  kpmg: 'KPMG India',
+  lt: 'L&T Technology Services (LTTS)',
+  lnt: 'L&T Technology Services (LTTS)',
+  ltts: 'L&T Technology Services (LTTS)',
+  larsentoubro: 'L&T Technology Services (LTTS)',
+  expleo: 'Expleo Solutions',
+  cognizant: 'Cognizant',
+  accenture: 'Accenture India',
+  capgemini: 'Capgemini India',
+  infosys: 'Infosys',
+  wipro: 'Wipro',
+  deloitte: 'Deloitte India',
+  qualcomm: 'Qualcomm India',
+  amazon: 'Amazon India',
+  microsoft: 'Microsoft India',
+  google: 'Google India',
+  oracle: 'Oracle India',
+  adobe: 'Adobe India',
+  cisco: 'Cisco India',
+  intuit: 'Intuit India',
+  walmart: 'Walmart Global Tech India',
+  paypal: 'PayPal India',
+  nvidia: 'NVIDIA India',
+  intel: 'Intel India',
+  flipkart: 'Flipkart',
+  jpmorgan: 'JPMorgan Chase India',
+  goldmansachs: 'Goldman Sachs India',
+  morganstanley: 'Morgan Stanley India',
+  barclays: 'Barclays India',
+  wellsfargo: 'Wells Fargo India',
+};
+
+function resolveCompanyAlias(rawNorm: string): CompanyDirectoryItem | null {
+  const targetName = COMPANY_ALIASES[rawNorm];
+  if (!targetName) return null;
+  return COMPANY_REGISTRY.find((c) => c.name === targetName) || null;
 }
 
 /**
- * Checks whether an employer belongs to our curated 790+ popular & settled companies registry
+ * Checks whether an employer belongs to our curated 800+ popular & settled companies registry
  * so small/obscure third-party job board firms are filtered out cleanly.
  */
 export function matchSettledCompany(companyName: string): CompanyDirectoryItem | null {
-  const clean = (companyName || '').toLowerCase().replace(/\([^)]*\)/g, '').replace(/\b(inc|llc|ltd|pvt|private|limited|technologies|tech|solutions|systems|india|digital)\b/g, '').replace(/[^a-z0-9]/g, '');
-  if (clean.length < 3) return null;
+  const rawLower = (companyName || '').toLowerCase().trim();
+  const aliasHitRaw = resolveCompanyAlias(rawLower.replace(/[^a-z0-9]/g, ''));
+  if (aliasHitRaw) return aliasHitRaw;
+
+  const clean = rawLower
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\boffices of the us\b/g, '')
+    .replace(/\b(in india|development centre|global tech|inc|llc|ltd|pvt|private|limited|technologies|tech|solutions|systems|services|consulting|consultancy|group|corp|corporation|india|digital)\b/g, '')
+    .replace(/[^a-z0-9]/g, '');
+  if (clean.length < 2) return null;
+
+  const aliasHitClean = resolveCompanyAlias(clean);
+  if (aliasHitClean) return aliasHitClean;
 
   const exact = SETTLED_NAME_MAP.get(clean);
   if (exact) return exact;
+
+  if (clean.length < 3) return null;
 
   for (const [key, item] of SETTLED_NAME_MAP.entries()) {
     if (key.length >= 5 && (clean === key || clean.startsWith(key) || key.startsWith(clean))) {

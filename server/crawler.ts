@@ -5,7 +5,7 @@ import { fetchSingleCareerBoard } from './providers/atsFeeds.ts';
 import { fetchFromIndianJobPortals } from './providers/indianPortalsCrawler.ts';
 import { fetchFromJSearch } from './providers/jsearch.ts';
 import { fetchAllOpenPortals } from './providers/portalCrawler.ts';
-import { fetchFromSerpApi } from './providers/serpapi.ts';
+import { fetchFromSerpApi, fetchSerpApiNaukriAndGlassdoor } from './providers/serpapi.ts';
 import { THIRTY_SIX_HOURS_MS, type ProviderResult, type RuntimeApiKeys } from './providers/types.ts';
 import type { CrawlerStatus, JobPosting } from './types.ts';
 
@@ -174,7 +174,9 @@ export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
           apiTasks.push(fetchFromJSearch({ city: targetCity, query: '', now }, keys.rapidApiKey.trim()));
         }
         if (keys.serpApiKey?.trim()) {
-          apiTasks.push(fetchFromSerpApi({ city: targetCity, query: '', now }, keys.serpApiKey.trim()));
+          const sKey = keys.serpApiKey.trim();
+          apiTasks.push(fetchFromSerpApi({ city: targetCity, query: '', now }, sKey));
+          apiTasks.push(fetchSerpApiNaukriAndGlassdoor(now, sKey));
         }
         if (keys.adzunaAppId?.trim() && keys.adzunaAppKey?.trim()) {
           apiTasks.push(fetchFromAdzuna({ city: targetCity, query: '', now }, keys.adzunaAppId.trim(), keys.adzunaAppKey.trim()));

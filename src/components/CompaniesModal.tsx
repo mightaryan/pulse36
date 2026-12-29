@@ -108,7 +108,7 @@ export function CompaniesModal({ isOpen, onClose }: CompaniesModalProps) {
           </label>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 10 }}>
           {filtered.map((c) => (
             <div
               key={`${c.category}:${c.name}`}

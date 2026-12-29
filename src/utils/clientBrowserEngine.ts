@@ -476,6 +476,7 @@ export function getClientFallbackSources(): SourceStatus[] {
 export async function queryClientFallbackJobs(input: {
   city: string;
   department: DepartmentId;
+  platform?: 'all' | JobPlatform;
   companyCategory: 'all' | CompanyCategory;
   includeRemote?: boolean;
   query: string;
@@ -504,6 +505,7 @@ export async function queryClientFallbackJobs(input: {
       }
     }
     if (input.department !== 'all' && job.department !== input.department) return false;
+    if (input.platform && input.platform !== 'all' && job.platform !== input.platform) return false;
     if (input.companyCategory !== 'all' && job.companyCategory !== input.companyCategory) return false;
     if (qLower) {
       const hay = `${job.title} ${job.company} ${job.skills.join(' ')} ${job.description}`.toLowerCase();

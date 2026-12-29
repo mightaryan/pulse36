@@ -109,60 +109,67 @@ async function fetchShineJobs(now: number): Promise<ProviderResult> {
   const candidates: Candidate[] = [];
   const seenUrls = new Set<string>();
 
-  await Promise.all(
-    SHINE_FEEDS.map(async ({ url: feedUrl, canonicalCity }) => {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6500);
-      try {
-        const res = await fetch(feedUrl, {
-          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0' },
-          signal: controller.signal,
-        });
-        if (!res.ok) return;
-        const html = await res.text();
-
-        // Split around each result card anchor
-        const cardRegex = /<span class="result-card_posted__[^"]*">([^<]+)<\/span>[\s\S]{0,600}?<a[^>]+href="(\/jobs\/[^"]+)"[^>]+aria-label="([^"]+)"/gi;
-        let match: RegExpExecArray | null;
-        while ((match = cardRegex.exec(html)) !== null) {
-          const postedStr = stripHtml(match[1]);
-          const relPath = match[2].split('?')[0];
-          const ariaLabel = stripHtml(match[3]);
-
-          const postedAt = parseRelativeTimeMs(postedStr, now);
-          if (!postedAt || now - postedAt > THIRTY_SIX_HOURS_MS) {
-            expiredSkipped += 1;
-            continue;
-          }
-
-          const atIdx = ariaLabel.lastIndexOf(' at ');
-          if (atIdx <= 0) continue;
-          const title = ariaLabel.slice(0, atIdx).trim();
-          const company = ariaLabel.slice(atIdx + 4).trim();
-
-          const settled = matchSettledCompany(company);
-          if (!settled) continue;
-
-          const url = `https://www.shine.com${relPath}`;
-          if (seenUrls.has(url)) continue;
-          seenUrls.add(url);
-
-          candidates.push({
-            url,
-            title,
-            company: settled.name,
-            city: canonicalCity,
-            postedAt,
-            settled,
+  // Polite batched requests (2 at a time) so Shine never trips 403 burst throttling
+  for (let i = 0; i < SHINE_FEEDS.length; i += 2) {
+    if (i > 0) await sleep(650);
+    const batch = SHINE_FEEDS.slice(i, i + 2);
+    await Promise.all(
+      batch.map(async ({ url: feedUrl, canonicalCity }) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 6500);
+        try {
+          const res = await fetch(feedUrl, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+              'Accept-Language': 'en-IN,en;q=0.9',
+            },
+            signal: controller.signal,
           });
+          if (!res.ok) return;
+          const html = await res.text();
+
+          const cardRegex = /<span class="result-card_posted__[^"]*">([^<]+)<\/span>[\s\S]{0,600}?<a[^>]+href="(\/jobs\/[^"]+)"[^>]+aria-label="([^"]+)"/gi;
+          let match: RegExpExecArray | null;
+          while ((match = cardRegex.exec(html)) !== null) {
+            const postedStr = stripHtml(match[1]);
+            const relPath = match[2].split('?')[0];
+            const ariaLabel = stripHtml(match[3]);
+
+            const postedAt = parseRelativeTimeMs(postedStr, now);
+            if (!postedAt || now - postedAt > THIRTY_SIX_HOURS_MS) {
+              expiredSkipped += 1;
+              continue;
+            }
+
+            const atIdx = ariaLabel.lastIndexOf(' at ');
+            if (atIdx <= 0) continue;
+            const title = ariaLabel.slice(0, atIdx).trim();
+            const company = ariaLabel.slice(atIdx + 4).trim();
+
+            const settled = matchSettledCompany(company);
+            if (!settled) continue;
+
+            const url = `https://www.shine.com${relPath}`;
+            if (seenUrls.has(url)) continue;
+            seenUrls.add(url);
+
+            candidates.push({
+              url,
+              title,
+              company: settled.name,
+              city: canonicalCity,
+              postedAt,
+              settled,
+            });
+          }
+        } catch {
+          // Non-fatal
+        } finally {
+          clearTimeout(timer);
         }
-      } catch {
-        // Non-fatal
-      } finally {
-        clearTimeout(timer);
-      }
-    })
-  );
+      })
+    );
+  }
 
   // Fetch full JD & exact ISO datePosted for settled-company candidates (batches of 4)
   const batchSize = 4;
@@ -268,9 +275,10 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
   // National India feed runs first every cycle (60 multi-city cards in 1 request), followed by rotated city pages
   const orderedCities = [{ slug: 'india', canonicalCity: 'Remote (India)' }, ...rotatedCities];
 
-  // Polite sequential crawl with 2s spacing & city rotation across hourly cycles
+  // Polite sequential crawl with spacing & city rotation across 4h cycles
+  let consecutive429 = 0;
   for (let idx = 0; idx < orderedCities.length; idx += 1) {
-    if (idx > 0) await sleep(2000);
+    if (idx > 0) await sleep(2200);
     const { slug, canonicalCity } = orderedCities[idx];
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6500);
@@ -282,8 +290,12 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
       });
       if (res.status === 429) {
         clearTimeout(timer);
-        break;
+        consecutive429 += 1;
+        if (consecutive429 >= 2) break;
+        await sleep(3200);
+        continue;
       }
+      consecutive429 = 0;
       if (!res.ok) continue;
       const html = await res.text();
 
@@ -291,7 +303,7 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
       const companies = [...html.matchAll(/class="base-search-card__subtitle"[^>]*>([\s\S]*?)<\/h4>/gi)].map((m) => stripHtml(m[1]));
       const locs = [...html.matchAll(/class="job-search-card__location"[^>]*>([\s\S]*?)<\/span>/gi)].map((m) => stripHtml(m[1]));
       const times = [...html.matchAll(/<time[^>]+datetime="([^"]+)"[^>]*>([\s\S]*?)<\/time>/gi)];
-      const links = [...html.matchAll(/href="(https:\/\/in\.linkedin\.com\/jobs\/view\/[^"?]+)/gi)].map((m) => m[1]);
+      const links = [...html.matchAll(/href="(https:\/\/(?:in|www)\.linkedin\.com\/jobs\/view\/[^"?]+)/gi)].map((m) => m[1]);
 
       const count = Math.min(titles.length, companies.length, links.length);
       for (let i = 0; i < count; i += 1) {
