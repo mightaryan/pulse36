@@ -48,8 +48,24 @@ export function createApp() {
   // Memory-only upload: zero resume files persisted on disk, zero sign-in required
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 5 * 1024 * 1024 },
+    limits: { fileSize: 12 * 1024 * 1024 },
   });
+
+  const handleResumeUpload: express.RequestHandler = (req, res, next) => {
+    upload.single('file')(req, res, (err) => {
+      if (err) {
+        const msg =
+          err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE'
+            ? 'Resume file exceeds 12 MB limit. Try a smaller file or paste summary text below.'
+            : err instanceof Error
+            ? err.message
+            : 'Invalid file upload request';
+        res.status(400).json({ error: msg });
+        return;
+      }
+      next();
+    });
+  };
 
   app.use('/api', (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -280,7 +296,7 @@ export function createApp() {
     }
   });
 
-  app.post('/api/resume/parse', upload.single('file'), async (req, res) => {
+  app.post('/api/resume/parse', handleResumeUpload, async (req, res) => {
     try {
       let rawText = '';
       let fileName: string | undefined;

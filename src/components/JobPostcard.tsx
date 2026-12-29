@@ -85,18 +85,9 @@ export function JobPostcard({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-        <span
-          className="meta-tag"
-          style={{
-            background: 'var(--emerald-soft)',
-            borderColor: 'rgba(52, 211, 153, 0.22)',
-            color: 'var(--emerald)',
-            fontSize: '0.7rem',
-            fontWeight: 600,
-          }}
-        >
+        <span className="meta-tag verified-badge">
           <ShieldCheck size={11} />
-          Direct Job Post · {job.authenticity.score}%
+          Direct Post · {job.authenticity.score}%
         </span>
 
         {typeof job.matchScore === 'number' && (
@@ -129,7 +120,7 @@ export function JobPostcard({
             aria-label={isSaved ? 'Remove from Saved' : 'Save job'}
             style={
               isSaved
-                ? { background: 'var(--accent-soft)', borderColor: 'rgba(56, 189, 248, 0.45)', color: 'var(--accent)' }
+                ? { background: 'var(--burnt-red-soft)', borderColor: 'rgba(178, 40, 30, 0.3)', color: 'var(--burnt-red)' }
                 : undefined
             }
           >

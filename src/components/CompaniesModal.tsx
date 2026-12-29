@@ -70,8 +70,8 @@ export function CompaniesModal({ isOpen, onClose }: CompaniesModalProps) {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7 }}>
-              <Building2 size={17} color="#38bdf8" /> {companies.length} Company Career Pages
+            <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 7, color: 'var(--ink-primary)' }}>
+              <Building2 size={17} color="#b2281e" /> {companies.length} Company Career Pages
             </h2>
             <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
               {counts.product} Product-Based · {counts.service} Service-Based · {counts.startup} Startups ({counts.live} open ATS feeds crawled every 4h)
@@ -96,8 +96,8 @@ export function CompaniesModal({ isOpen, onClose }: CompaniesModalProps) {
             ))}
           </div>
 
-          <label className="field-box" style={{ height: 34, minWidth: 210 }}>
-            <Search size={13} color="#94a3b8" />
+          <label className="field-box" style={{ height: 38, minWidth: 200 }}>
+            <Search size={13} color="#70665f" />
             <input
               type="search"
               value={search}

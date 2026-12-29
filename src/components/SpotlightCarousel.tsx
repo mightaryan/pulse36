@@ -139,7 +139,7 @@ export function SpotlightCarousel({
 
       <div className="spotlight-top">
         <div className="spotlight-kicker">
-          <Sparkles size={14} color="#38bdf8" />
+          <Sparkles size={14} color="#b2281e" />
           <span>Spotlight</span>
           <span className="mono" style={{ color: 'var(--ink-muted)' }}>
             · {safeIndex + 1}/{spotlightPool.length} ·{' '}
@@ -178,7 +178,7 @@ export function SpotlightCarousel({
               <Clock size={11} />
               {formatRemainingTtl(activeJob.expiresAt, now)}
             </span>
-            <span className="meta-tag" style={{ color: 'var(--emerald)', background: 'var(--emerald-soft)', fontSize: '0.69rem' }}>
+            <span className="meta-tag verified-badge">
               <ShieldCheck size={11} /> {activeJob.authenticity.score}% Verified
             </span>
             {typeof activeJob.matchScore === 'number' && (
@@ -208,7 +208,7 @@ export function SpotlightCarousel({
             aria-label={isSaved ? 'Remove from Saved' : 'Save job'}
             style={
               isSaved
-                ? { background: 'var(--accent-soft)', borderColor: 'rgba(56, 189, 248, 0.45)', color: 'var(--accent)' }
+                ? { background: 'var(--burnt-red-soft)', borderColor: 'rgba(178, 40, 30, 0.3)', color: 'var(--burnt-red)' }
                 : undefined
             }
           >

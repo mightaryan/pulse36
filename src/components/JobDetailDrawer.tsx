@@ -83,7 +83,7 @@ export function JobDetailDrawer({
           {job.experienceLevel && <span className="meta-tag">{job.experienceLevel}</span>}
         </div>
 
-        <div className="glass-3d" style={{ borderRadius: 14, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="glass-3d" style={{ borderRadius: 20, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.81rem', fontWeight: 700, color: 'var(--emerald)' }}>
               <ShieldCheck size={15} /> Authenticity &amp; Link Scan ({job.authenticity.score}/100)
@@ -95,7 +95,7 @@ export function JobDetailDrawer({
               <span
                 key={badge}
                 className="skill-chip"
-                style={{ background: 'var(--emerald-soft)', borderColor: 'rgba(52,211,153,0.22)', color: 'var(--emerald)' }}
+                style={{ background: 'var(--emerald-soft)', borderColor: 'rgba(20,108,62,0.16)', color: 'var(--emerald)' }}
               >
                 {badge}
               </span>
@@ -104,8 +104,8 @@ export function JobDetailDrawer({
         </div>
 
         {typeof job.matchScore === 'number' && (
-          <div className="glass-3d" style={{ borderRadius: 14, padding: '12px 14px', borderColor: 'rgba(129, 140, 248, 0.35)' }}>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#a5b4fc', marginBottom: 4 }}>
+          <div className="glass-3d" style={{ borderRadius: 20, padding: '12px 14px', borderColor: 'rgba(178, 40, 30, 0.24)' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--burnt-red-ink)', marginBottom: 4 }}>
               {job.matchScore}% Resume Alignment
               {job.matchedTitleReason ? ` · ${job.matchedTitleReason}` : ''}
             </div>
@@ -123,9 +123,9 @@ export function JobDetailDrawer({
 
         {/* Structured JD Summary */}
         {summary && (
-          <div className="glass-3d" style={{ borderRadius: 14, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="glass-3d" style={{ borderRadius: 20, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div>
-              <h3 style={{ margin: '0 0 6px', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent)' }}>
+              <h3 style={{ margin: '0 0 6px', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--burnt-red-ink)' }}>
                 Role Summary
               </h3>
               <p style={{ margin: 0, fontSize: '0.88rem', lineHeight: 1.55, color: 'var(--ink-primary)' }}>
@@ -193,9 +193,10 @@ export function JobDetailDrawer({
               style={{
                 marginTop: 10,
                 padding: '12px 14px',
-                borderRadius: 12,
-                background: 'rgba(6, 9, 19, 0.55)',
-                border: '1px solid rgba(148, 163, 184, 0.12)',
+                borderRadius: 16,
+                background: 'linear-gradient(165deg, #ece3d6, #f5efe6)',
+                boxShadow: 'var(--clay-shadow-well)',
+                border: '1px solid rgba(20, 18, 17, 0.08)',
                 fontSize: '0.84rem',
                 lineHeight: 1.62,
                 color: 'var(--ink-secondary)',
@@ -215,7 +216,7 @@ export function JobDetailDrawer({
               onClick={() => onToggleSave(job)}
               style={
                 isSaved
-                  ? { background: 'var(--accent-soft)', borderColor: 'rgba(56, 189, 248, 0.4)', color: 'var(--accent)' }
+                  ? { background: 'var(--burnt-red-soft)', borderColor: 'rgba(178, 40, 30, 0.3)', color: 'var(--burnt-red-ink)' }
                   : undefined
               }
             >

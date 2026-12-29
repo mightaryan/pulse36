@@ -333,22 +333,14 @@ export default function App() {
   const savedIds = useMemo(() => new Set(savedJobs.map((j) => j.id)), [savedJobs]);
   const appliedSet = useMemo(() => new Set(appliedIds), [appliedIds]);
 
-  const { activeJobs, clientExpiredCount } = useMemo(() => {
+  const { activeJobs } = useMemo(() => {
     const raw = response?.jobs || [];
-    let expiredDelta = 0;
-    const valid = raw.filter((j) => {
-      if (now >= j.expiresAt) {
-        expiredDelta += 1;
-        return false;
-      }
-      if (appliedSet.has(j.id)) return false;
-      return true;
-    });
+    const valid = raw.filter((j) => now < j.expiresAt && !appliedSet.has(j.id));
     const reindexed = valid.map((job, idx) => ({
       ...job,
       queueIndex: idx + 1,
     }));
-    return { activeJobs: reindexed, clientExpiredCount: expiredDelta };
+    return { activeJobs: reindexed };
   }, [response?.jobs, now, appliedSet]);
 
   const visibleSavedJobs = useMemo(() => {
@@ -406,8 +398,6 @@ export default function App() {
     script.textContent = JSON.stringify(structured);
   }, [activeJobs, city]);
 
-  const totalExpiredPurged = (response?.stats.expiredPurged || 0) + clientExpiredCount;
-  const totalScamBlocked = response?.stats.scamBlocked || 0;
   const nextCrawlMin = response?.crawler.nextCrawlAt
     ? Math.max(1, Math.ceil((response.crawler.nextCrawlAt - now) / 60000))
     : 240;
@@ -422,20 +412,21 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Minimal Sticky 3D Header */}
+      {/* Minimal Cute Luxury Porcelain Header */}
       <header className="glass-3d-strong top-header">
         <div className="brand-lockup">
-          <Pulse24Logo size={34} />
+          <Pulse24Logo size={32} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <div className="brand-title">
-              Pulse36 <span className="brand-tag">36H LIVE</span>
+              Pulse36 <span className="brand-tag">36H</span>
             </div>
             <span className="brand-tagline">Just better search</span>
           </div>
-          <span className="crawler-pill" title="All engines and custom feeds crawl automatically every 4 hours">
+          <span className="crawler-pill" title="Crawls every 4 hours automatically; jobs vanish at 36h">
             <span className="pulse-dot" />
-            <span className="mono">
-              {response?.crawler.isCrawling ? 'Autopilot Syncing…' : `Autopilot 4h · ${nextCrawlLabel}`}
+            <span className="live-count-chip mono">{activeJobs.length} Live</span>
+            <span className="mono" style={{ color: 'var(--ink-muted)' }}>
+              · {response?.crawler.isCrawling ? 'Sync…' : nextCrawlLabel}
             </span>
           </span>
         </div>
@@ -447,86 +438,62 @@ export default function App() {
             onClick={() => setResumeOpen(true)}
           >
             <Upload size={13} />
-            {resume ? `Resume (${resume.skills.length})` : 'Upload Resume'}
+            <span>
+              {resume ? `Resume (${resume.skills.length})` : (
+                <>
+                  <span className="hide-xs">Upload </span>Resume
+                </>
+              )}
+            </span>
           </button>
 
           <button type="button" className="pill-btn" onClick={() => setCompaniesOpen(true)}>
-            <Building2 size={13} color="#38bdf8" />
-            Companies ({response?.stats.directoryCount ?? 808})
+            <Building2 size={13} color="#141211" />
+            <span>
+              Companies<span className="hide-xs"> ({response?.stats.directoryCount ?? 808})</span>
+            </span>
           </button>
 
           <button type="button" className="pill-btn" onClick={() => setSourcesOpen(true)}>
-            <Radio size={13} color="#34d399" />
-            Engines
+            <Radio size={13} color="#b2281e" />
+            <span>Engines</span>
           </button>
         </nav>
       </header>
 
-      {/* Minimal 3D Hero */}
-      <section className="glass-3d hero-banner" aria-label="Pulse36 overview">
-        <div>
-          <h1 className="hero-headline">
-            Fresh Verified Jobs. Last 36 Hours.
-          </h1>
-          <p className="hero-sub">
-            Just better search — full autopilot: crawls every 4 hours and vanishes every job 36h after original post.
-          </p>
-        </div>
-
-        <div className="hero-metrics">
-          <div className="metric-box">
-            <div className="metric-val" style={{ color: '#38bdf8' }}>{activeJobs.length}</div>
-            <div className="metric-lbl">Fresh &lt;36h</div>
-          </div>
-          <div className="metric-box">
-            <div className="metric-val" style={{ color: '#fbbf24' }}>{totalExpiredPurged}</div>
-            <div className="metric-lbl">&gt;36h Purged</div>
-          </div>
-          <div className="metric-box">
-            <div className="metric-val" style={{ color: '#34d399' }}>{totalScamBlocked}</div>
-            <div className="metric-lbl">Scams Blocked</div>
-          </div>
-          <div className="metric-box">
-            <div className="metric-val" style={{ color: '#a5b4fc' }}>{response?.crawler.duplicatesRemoved ?? 0}</div>
-            <div className="metric-lbl">Dupes Removed</div>
-          </div>
-        </div>
-      </section>
-
-      {/* Popular Cities Strip */}
-      <nav className="scroll-strip" aria-label="Popular Indian cities">
-        {popularCities.map((c) => (
+      {/* Unified Minimalist Porcelain Filter Dock */}
+      <section className="glass-3d control-bar" aria-label="Location, department, platform and company filters">
+        <nav className="scroll-strip" aria-label="Popular Indian cities">
+          {popularCities.map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              className={`strip-pill ${city === c.name ? 'active' : ''}`}
+              onClick={() => {
+                setCity(c.name);
+                setViewMode('feed');
+                setLocationHint(null);
+              }}
+            >
+              {c.name}
+            </button>
+          ))}
           <button
-            key={c.name}
             type="button"
-            className={`strip-pill ${city === c.name ? 'active' : ''}`}
+            className={`strip-pill ${city === 'All India' ? 'active' : ''}`}
             onClick={() => {
-              setCity(c.name);
+              setCity('All India');
               setViewMode('feed');
               setLocationHint(null);
             }}
           >
-            {c.name}
+            All India
           </button>
-        ))}
-        <button
-          type="button"
-          className={`strip-pill ${city === 'All India' ? 'active' : ''}`}
-          onClick={() => {
-            setCity('All India');
-            setViewMode('feed');
-            setLocationHint(null);
-          }}
-        >
-          All India
-        </button>
-      </nav>
+        </nav>
 
-      {/* Minimal 2-Row Filter Panel */}
-      <section className="glass-3d control-bar" aria-label="Location, department and company filters">
         <div className="control-grid">
           <label className="field-box">
-            <MapPin size={15} color="#38bdf8" />
+            <MapPin size={15} color="#b2281e" />
             <select
               aria-label="Select city"
               value={city}
@@ -546,7 +513,7 @@ export default function App() {
           </label>
 
           <label className="field-box">
-            <Briefcase size={15} color="#818cf8" />
+            <Briefcase size={15} color="#141211" />
             <select
               aria-label="Select department"
               value={department}
@@ -561,7 +528,7 @@ export default function App() {
           </label>
 
           <label className="field-box">
-            <Globe size={15} color="#34d399" />
+            <Globe size={15} color="#b2281e" />
             <select
               aria-label="Select platform"
               value={platform}
@@ -579,7 +546,7 @@ export default function App() {
           </label>
 
           <label className="field-box">
-            <Search size={15} color="#94a3b8" />
+            <Search size={15} color="#70665f" />
             <input
               type="search"
               value={query}
@@ -596,13 +563,13 @@ export default function App() {
             disabled={locating}
             title="Detect your current Indian city"
           >
-            <LocateFixed size={15} />
-            {locating ? 'Locating…' : 'Current Location'}
+            <LocateFixed size={14} />
+            <span>{locating ? 'Locating…' : 'Locate Me'}</span>
           </button>
         </div>
 
         {locationHint && (
-          <div style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 600 }}>{locationHint}</div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--burnt-red-ink)', fontWeight: 700 }}>{locationHint}</div>
         )}
 
         <div className="control-subrow">
@@ -627,7 +594,7 @@ export default function App() {
                 onClick={() => setIncludeRemote((r) => !r)}
                 title="Show Remote (India) openings alongside city-local openings"
               >
-                + Remote India
+                + Remote
               </button>
             )}
             <button
@@ -635,7 +602,7 @@ export default function App() {
               className={`filter-chip ${viewMode === 'feed' ? 'selected' : ''}`}
               onClick={() => setViewMode('feed')}
             >
-              Fresh
+              Fresh ({activeJobs.length})
             </button>
             <button
               type="button"
@@ -652,7 +619,7 @@ export default function App() {
                 setViewMode('feed');
               }}
             >
-              <Clock size={12} /> Expiring Soon
+              <Clock size={12} /> FIFO
             </button>
             <button
               type="button"
@@ -750,9 +717,9 @@ export default function App() {
       ) : (
         <div className="glass-3d empty-state">
           {loading || (response?.crawler.isCrawling && activeJobs.length === 0) ? (
-            <RefreshCw size={26} color="#38bdf8" className="spin" />
+            <RefreshCw size={26} color="#b2281e" className="spin" />
           ) : (
-            <Clock size={26} color={apiError ? '#fda4af' : '#38bdf8'} />
+            <Clock size={26} color={apiError ? '#9f1a1a' : '#141211'} />
           )}
           <h2 style={{ margin: 0, fontSize: '1.05rem' }}>
             {apiError

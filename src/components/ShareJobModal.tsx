@@ -86,8 +86,8 @@ export function ShareJobModal({ job, now, onClose }: ShareJobModalProps) {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 7 }}>
-              <Share2 size={17} color="#38bdf8" /> Share Job Message
+            <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 7, color: 'var(--ink-primary)' }}>
+              <Share2 size={17} color="#b2281e" /> Share Job Message
             </h2>
             <p style={{ margin: '3px 0 0', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
               Send this verified &lt;36h postcard directly to someone in a message.
@@ -100,21 +100,11 @@ export function ShareJobModal({ job, now, onClose }: ShareJobModalProps) {
 
         <textarea
           rows={6}
+          className="clay-textarea"
           value={messageText}
           onChange={(e) => setMessageText(e.target.value)}
           aria-label="Editable share message"
-          style={{
-            width: '100%',
-            borderRadius: 12,
-            border: '1px solid rgba(148,163,184,0.2)',
-            padding: '10px 12px',
-            fontSize: '0.82rem',
-            lineHeight: 1.5,
-            background: 'rgba(6, 9, 19, 0.72)',
-            color: 'var(--ink-primary)',
-            resize: 'vertical',
-            outline: 'none',
-          }}
+          style={{ resize: 'vertical' }}
         />
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
@@ -128,7 +118,7 @@ export function ShareJobModal({ job, now, onClose }: ShareJobModalProps) {
             target="_blank"
             rel="noopener noreferrer"
             className="btn-ghost"
-            style={{ textDecoration: 'none', color: '#34d399', borderColor: 'rgba(52,211,153,0.3)' }}
+            style={{ textDecoration: 'none', color: 'var(--emerald)', background: 'var(--emerald-soft)' }}
           >
             <MessageCircle size={14} /> WhatsApp
           </a>
@@ -138,7 +128,7 @@ export function ShareJobModal({ job, now, onClose }: ShareJobModalProps) {
             target="_blank"
             rel="noopener noreferrer"
             className="btn-ghost"
-            style={{ textDecoration: 'none', color: '#38bdf8', borderColor: 'rgba(56,189,248,0.3)' }}
+            style={{ textDecoration: 'none', color: 'var(--ink-primary)' }}
           >
             <Send size={14} /> Telegram
           </a>

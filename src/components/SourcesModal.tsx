@@ -78,9 +78,9 @@ export function SourcesModal({ isOpen, sources, onClose }: SourcesModalProps) {
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <Radio size={20} color="#34d399" />
+            <Radio size={20} color="#b2281e" />
             <div>
-              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800 }}>
+              <h2 style={{ margin: 0, fontSize: '1.08rem', fontWeight: 800, color: 'var(--ink-primary)' }}>
                 Pulse36 Autopilot Engine
               </h2>
               <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
@@ -114,13 +114,13 @@ export function SourcesModal({ isOpen, sources, onClose }: SourcesModalProps) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div
               style={{
-                padding: '9px 12px',
-                borderRadius: 12,
-                border: '1px solid rgba(52, 211, 153, 0.28)',
-                background: 'rgba(16, 185, 129, 0.08)',
+                padding: '10px 13px',
+                borderRadius: 16,
+                border: '1px solid rgba(20, 108, 62, 0.16)',
+                background: 'var(--emerald-soft)',
                 fontSize: '0.76rem',
-                color: '#6ee7b7',
-                fontWeight: 600,
+                color: 'var(--emerald)',
+                fontWeight: 700,
               }}
             >
               Autopilot Running: Server crawls every 4 hours automatically with zero setup required, removes expired (&gt;36h) posts every 60s, and updates open tabs automatically.
@@ -131,14 +131,14 @@ export function SourcesModal({ isOpen, sources, onClose }: SourcesModalProps) {
               if (loadingStats && displaySources.length === 0) {
                 return (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 12px', fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                    <RefreshCw size={14} className="spin" color="#38bdf8" />
+                    <RefreshCw size={14} className="spin" color="#b2281e" />
                     Loading autopilot engine status…
                   </div>
                 );
               }
               if (statsError && displaySources.length === 0) {
                 return (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px', borderRadius: 12, border: '1px solid rgba(251, 113, 133, 0.35)', background: 'rgba(251, 113, 133, 0.08)', fontSize: '0.8rem', color: '#fda4af' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px', borderRadius: 16, border: '1px solid rgba(178, 40, 30, 0.25)', background: 'var(--burnt-red-soft)', fontSize: '0.8rem', color: 'var(--burnt-red-ink)' }}>
                     <span>{statsError}</span>
                     <button type="button" className="btn-ghost" onClick={() => void loadEngineStats()}>
                       <RefreshCw size={12} /> Retry
@@ -151,15 +151,14 @@ export function SourcesModal({ isOpen, sources, onClose }: SourcesModalProps) {
                   {displaySources.map((s) => (
                     <div
                       key={s.id}
+                      className="glass-3d"
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: 10,
-                        padding: '9px 12px',
-                        borderRadius: 12,
-                        border: '1px solid rgba(148,163,184,0.16)',
-                        background: 'rgba(255,255,255,0.03)',
+                        padding: '10px 13px',
+                        borderRadius: 16,
                       }}
                     >
                       <div>
@@ -181,16 +180,16 @@ export function SourcesModal({ isOpen, sources, onClose }: SourcesModalProps) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div
               style={{
-                padding: '10px 12px',
-                borderRadius: 12,
-                border: '1px solid rgba(56, 189, 248, 0.28)',
-                background: 'rgba(56, 189, 248, 0.06)',
+                padding: '11px 13px',
+                borderRadius: 16,
+                background: 'linear-gradient(145deg, #2b2624, #141211)',
+                color: '#faf6ef',
                 fontSize: '0.76rem',
-                color: '#bae6fd',
                 lineHeight: 1.45,
+                boxShadow: 'var(--clay-shadow-obsidian)',
               }}
             >
-              <strong>MIT Open-Source Jobs API (`/api/v1`)</strong> — Self-hosted REST + OpenAPI 3.1 endpoints combining LinkedIn India, Shine.com, 227+ ATS career portals, open RSS/JSON feeds, and automatic Google Jobs bridge results.
+              <strong>MIT Open-Source Jobs API (/api/v1)</strong> — Self-hosted REST + OpenAPI 3.1 endpoints combining LinkedIn India, Shine.com, 227+ ATS career portals, open RSS/JSON feeds, and automatic Google Jobs bridge results.
             </div>
 
             {openApiStats && (
@@ -218,22 +217,22 @@ export function SourcesModal({ isOpen, sources, onClose }: SourcesModalProps) {
                   href={ep.path}
                   target="_blank"
                   rel="noopener noreferrer"
+                  className="glass-3d"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     gap: 10,
-                    padding: '8px 12px',
-                    borderRadius: 10,
-                    border: '1px solid rgba(148,163,184,0.16)',
-                    background: 'rgba(255,255,255,0.03)',
+                    padding: '9px 12px',
+                    borderRadius: 14,
                     color: 'var(--ink-primary)',
                     textDecoration: 'none',
                     fontSize: '0.78rem',
+                    flexWrap: 'wrap',
                   }}
                 >
                   <span style={{ fontWeight: 700 }}>{ep.label}</span>
-                  <code className="mono" style={{ fontSize: '0.72rem', color: '#38bdf8' }}>
+                  <code className="mono" style={{ fontSize: '0.72rem', color: 'var(--burnt-red-ink)', fontWeight: 700 }}>
                     GET {ep.path}
                   </code>
                 </a>

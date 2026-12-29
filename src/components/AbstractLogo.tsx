@@ -5,26 +5,29 @@ export function Pulse24Logo({ size = 34 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
       <defs>
-        <linearGradient id="p36g1" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="55%" stopColor="#818CF8" />
-          <stop offset="100%" stopColor="#34D399" />
+        <linearGradient id="p36gPorcelain" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#2E2A28" />
+          <stop offset="100%" stopColor="#141211" />
+        </linearGradient>
+        <linearGradient id="p36gBurnt" x1="10" y1="8" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#DF4A3D" />
+          <stop offset="100%" stopColor="#A9241B" />
         </linearGradient>
       </defs>
-      <rect x="2" y="2" width="36" height="36" rx="12" fill="rgba(15,23,42,0.9)" stroke="rgba(56,189,248,0.35)" />
-      <circle cx="20" cy="20" r="11" stroke="url(#p36g1)" strokeWidth="2.4" strokeDasharray="52 16" strokeLinecap="round" />
-      <path d="M20 12.5V20L25.5 23.5" stroke="#F8FAFC" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="30" cy="11" r="3" fill="#34D399" />
+      <rect x="2" y="2" width="36" height="36" rx="14" fill="url(#p36gPorcelain)" stroke="rgba(255,255,255,0.22)" />
+      <circle cx="20" cy="20" r="10.5" stroke="#FAF6EF" strokeWidth="2.3" strokeDasharray="50 14" strokeLinecap="round" />
+      <path d="M20 13V20L25 23.2" stroke="url(#p36gBurnt)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="29.5" cy="10.5" r="3.4" fill="url(#p36gBurnt)" stroke="#FAF6EF" strokeWidth="1.2" />
     </svg>
   );
 }
 
 const PALETTES: Array<[string, string]> = [
-  ['#0284C7', '#38BDF8'],
-  ['#4F46E5', '#818CF8'],
-  ['#059669', '#34D399'],
-  ['#7C3AED', '#A78BFA'],
-  ['#EA580C', '#FB923C'],
+  ['#141211', '#38322F'],
+  ['#841812', '#C93A2E'],
+  ['#3B2F2F', '#6E5A52'],
+  ['#7F1D1D', '#B91C1C'],
+  ['#5C4033', '#8C624A'],
 ];
 
 const LOGO_DOMAIN_ALIASES: Record<string, string> = {
@@ -47,8 +50,8 @@ function hashString(str: string): number {
 }
 
 /**
- * Renders real company logo from employer domain (Google high-res favicon -> DuckDuckGo icon fallback)
- * inside a crisp contrast badge, falling back gracefully to a geometric brand mark when tiny/generic/offline.
+ * Renders real company logo inside a sculpted warm-porcelain clay badge,
+ * falling back cleanly to a geometric brand mark when tiny/generic/offline.
  */
 export function CompanyAbstractMark({
   company,
@@ -79,10 +82,10 @@ export function CompanyAbstractMark({
           width: size,
           height: size,
           borderRadius: 15,
-          background: 'linear-gradient(145deg, #ffffff, #e2e8f0)',
-          border: '1px solid rgba(255, 255, 255, 0.55)',
+          background: 'linear-gradient(145deg, #ffffff, #f2ebe1)',
+          border: '1px solid rgba(20, 18, 17, 0.08)',
           boxShadow:
-            'inset 0 2px 3px rgba(255, 255, 255, 0.9), inset 0 -3px 6px rgba(148, 163, 184, 0.45), 0 8px 18px -6px rgba(2, 6, 23, 0.65)',
+            'inset 0 2px 3px rgba(255, 255, 255, 0.95), inset 0 -3px 5px rgba(200, 186, 168, 0.4), 0 8px 16px -6px rgba(20, 18, 17, 0.16)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -98,7 +101,6 @@ export function CompanyAbstractMark({
           loading="lazy"
           style={{ objectFit: 'contain', display: 'block' }}
           onLoad={(e) => {
-            // Reject 16x16 generic placeholder globes/icons in favor of clean vector brand mark
             if (e.currentTarget.naturalWidth <= 16) {
               setTier(tier === 'google' ? 'ddg' : 'svg');
             }
@@ -124,12 +126,12 @@ export function CompanyAbstractMark({
           <stop offset="100%" stopColor={secondary} />
         </linearGradient>
       </defs>
-      <rect x="1" y="1" width="38" height="38" rx="11" fill={`url(#cg-${hash})`} stroke="rgba(255,255,255,0.22)" />
+      <rect x="1" y="1" width="38" height="38" rx="13" fill={`url(#cg-${hash})`} stroke="rgba(255,255,255,0.22)" />
       <text
         x="20"
         y="25.5"
         textAnchor="middle"
-        fill="#FFFFFF"
+        fill="#FAF6EF"
         fontSize="17"
         fontWeight="800"
         fontFamily="Plus Jakarta Sans, sans-serif"
@@ -141,21 +143,21 @@ export function CompanyAbstractMark({
 }
 
 export function PlatformMark({ platform }: { platform: JobPlatform }) {
-  const styles: Record<JobPlatform, { bg: string; color: string; glyph: string }> = {
-    'Direct ATS': { bg: 'rgba(251, 191, 36, 0.14)', color: '#FDE68A', glyph: '✦' },
-    'Y Combinator': { bg: 'rgba(249, 115, 22, 0.16)', color: '#FDBA74', glyph: 'Y' },
-    RemoteOK: { bg: 'rgba(244, 63, 94, 0.15)', color: '#FDA4AF', glyph: 'R' },
-    WeWorkRemotely: { bg: 'rgba(239, 68, 68, 0.15)', color: '#FCA5A5', glyph: 'W' },
-    Remotive: { bg: 'rgba(16, 185, 129, 0.15)', color: '#6EE7B7', glyph: 'Re' },
-    Himalayas: { bg: 'rgba(139, 92, 246, 0.15)', color: '#C4B5FD', glyph: 'H' },
-    Jobicy: { bg: 'rgba(14, 165, 233, 0.15)', color: '#7DD3FC', glyph: 'J' },
-    Arbeitnow: { bg: 'rgba(56, 189, 248, 0.14)', color: '#BAE6FD', glyph: 'A' },
-    LinkedIn: { bg: 'rgba(56, 189, 248, 0.14)', color: '#7DD3FC', glyph: 'in' },
-    Shine: { bg: 'rgba(168, 85, 247, 0.16)', color: '#D8B4FE', glyph: 'S' },
-    Naukri: { bg: 'rgba(96, 165, 250, 0.14)', color: '#93C5FD', glyph: 'N' },
-    Glassdoor: { bg: 'rgba(52, 211, 153, 0.14)', color: '#6EE7B7', glyph: 'G' },
-    Indeed: { bg: 'rgba(129, 140, 248, 0.16)', color: '#A5B4FC', glyph: 'i' },
-    'Custom Feed': { bg: 'rgba(45, 212, 191, 0.16)', color: '#5EEAD4', glyph: '⚡' },
+  const styles: Record<JobPlatform, { bg: string; color: string; pillBg: string; pillColor: string; glyph: string }> = {
+    'Direct ATS': { bg: '#f4ece1', color: '#141211', pillBg: '#141211', pillColor: '#faf6ef', glyph: '✦' },
+    'Y Combinator': { bg: '#fbe7dc', color: '#9a2a12', pillBg: '#b2281e', pillColor: '#fffaf7', glyph: 'Y' },
+    RemoteOK: { bg: '#fae2df', color: '#8f1b13', pillBg: '#b2281e', pillColor: '#fffaf7', glyph: 'R' },
+    WeWorkRemotely: { bg: '#fae2df', color: '#8f1b13', pillBg: '#141211', pillColor: '#faf6ef', glyph: 'W' },
+    Remotive: { bg: '#e4f2e8', color: '#146c3e', pillBg: '#146c3e', pillColor: '#ffffff', glyph: 'Re' },
+    Himalayas: { bg: '#ece6dd', color: '#2b2624', pillBg: '#2b2624', pillColor: '#faf6ef', glyph: 'H' },
+    Jobicy: { bg: '#f3ece2', color: '#38322f', pillBg: '#141211', pillColor: '#faf6ef', glyph: 'J' },
+    Arbeitnow: { bg: '#f2eae0', color: '#38322f', pillBg: '#2b2624', pillColor: '#faf6ef', glyph: 'A' },
+    LinkedIn: { bg: '#ece7e1', color: '#141211', pillBg: '#141211', pillColor: '#faf6ef', glyph: 'in' },
+    Shine: { bg: '#f7e5e1', color: '#8f1b13', pillBg: '#9f1f16', pillColor: '#fffaf7', glyph: 'S' },
+    Naukri: { bg: '#fae2dc', color: '#8f1b13', pillBg: '#b2281e', pillColor: '#fffaf7', glyph: 'N' },
+    Glassdoor: { bg: '#e4f2e8', color: '#146c3e', pillBg: '#146c3e', pillColor: '#ffffff', glyph: 'G' },
+    Indeed: { bg: '#ece7e1', color: '#141211', pillBg: '#141211', pillColor: '#faf6ef', glyph: 'i' },
+    'Custom Feed': { bg: '#f3ece2', color: '#38322f', pillBg: '#7f1710', pillColor: '#fffaf7', glyph: '⚡' },
   };
   const s = styles[platform] || styles['Direct ATS'];
 
@@ -165,26 +167,28 @@ export function PlatformMark({ platform }: { platform: JobPlatform }) {
         display: 'inline-flex',
         alignItems: 'center',
         gap: '5px',
-        padding: '3px 8px 3px 4px',
+        padding: '3px 8px 3px 3px',
         borderRadius: '999px',
         background: s.bg,
         color: s.color,
         fontSize: '0.68rem',
         fontWeight: 700,
-        boxShadow: 'inset 0 1px 2px rgba(255, 255, 255, 0.16), inset 0 -2px 4px rgba(0, 0, 0, 0.35)',
+        border: '1px solid rgba(20, 18, 17, 0.08)',
+        boxShadow: 'inset 0 1px 2px rgba(255, 255, 255, 0.8), inset 0 -1px 3px rgba(0, 0, 0, 0.06)',
         flexShrink: 0,
       }}
     >
       <span
         style={{
-          width: 15,
-          height: 15,
+          width: 16,
+          height: 16,
           borderRadius: '50%',
-          background: 'rgba(6, 9, 19, 0.65)',
+          background: s.pillBg,
+          color: s.pillColor,
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: '0.62rem',
+          fontSize: '0.6rem',
           fontWeight: 800,
         }}
       >
