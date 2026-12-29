@@ -1,5 +1,6 @@
 import { COMPANY_REGISTRY, getLiveAtsRegistry } from './companyRegistry.ts';
 import { getCrawlerSnapshot } from './crawler.ts';
+import { getCustomEngineStats, isNaukriGlassdoorBridgeConfigured } from './customEngine.ts';
 import { buildJdSummary } from './jdSummarizer.ts';
 import { canonicalizeApplyUrl, checkUrlStructure } from './linkScanner.ts';
 import { scoreJobAgainstResume } from './resumeParser.ts';
@@ -62,10 +63,10 @@ export async function buildSourceStatusList(keys: RuntimeApiKeys = {}): Promise<
   const hasSerpApi = Boolean(keys.serpApiKey?.trim());
   const hasAdzuna = Boolean(keys.adzunaAppId?.trim() && keys.adzunaAppKey?.trim());
 
-  const customStats = await import('./customEngine.ts').then((m) => ({
-    ...m.getCustomEngineStats(),
-    bridgeConfigured: m.isNaukriGlassdoorBridgeConfigured(),
-  }));
+  const customStats = {
+    ...getCustomEngineStats(),
+    bridgeConfigured: isNaukriGlassdoorBridgeConfigured(),
+  };
   const liveAtsCount = getLiveAtsRegistry().length;
   const sources: SourceStatus[] = [
     {

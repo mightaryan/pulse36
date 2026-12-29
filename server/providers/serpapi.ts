@@ -89,7 +89,7 @@ export async function fetchFromSerpApi(
   url.searchParams.set('api_key', apiKey);
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 5500 : 20000);
 
   try {
     const res = await fetch(url, { signal: controller.signal });
@@ -434,7 +434,7 @@ export async function fetchSerpApiLinkedIn(now: number, apiKey: string): Promise
   u.searchParams.set('api_key', apiKey);
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14000);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 5000 : 14000);
   const jobs: JobPosting[] = [];
   let expiredSkipped = 0;
   let scamBlocked = 0;
@@ -543,7 +543,7 @@ export async function fetchSerpApiNaukriAndGlassdoor(now: number, apiKey: string
       url.searchParams.set('api_key', apiKey);
 
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 20000);
+      const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 5500 : 20000);
       try {
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) return;

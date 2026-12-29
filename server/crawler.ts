@@ -1,4 +1,5 @@
 import { getLiveAtsRegistry } from './companyRegistry.ts';
+import { runCustomEngines } from './customEngine.ts';
 import { canonicalizeApplyUrl, scanLiveApplyUrl } from './linkScanner.ts';
 import { fetchFromAdzuna } from './providers/adzuna.ts';
 import { fetchSingleCareerBoard } from './providers/atsFeeds.ts';
@@ -139,22 +140,22 @@ export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
       purgeExpired(now);
 
       const allBoards = getLiveAtsRegistry();
-      const batchSize = process.env.VERCEL ? 60 : 45;
+      const isVercel = Boolean(process.env.VERCEL);
+      const batchSize = isVercel ? 115 : 45;
+      const atsDeadlineAt = now + 6600;
 
-      // Stream every wave incrementally so serverless deploys capture ALL engines before returning
+      // Stream every wave incrementally so serverless deploys capture ALL engines cleanly before budget
       const portalPromise = fetchAllOpenPortals(now, async (r) => {
         scamBlockedTotal += r.scamBlocked;
         expiredPurgedTotal += r.expiredSkipped;
         if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
       });
 
-      const customEnginesPromise = import('./customEngine.ts')
-        .then((m) => m.runCustomEngines(now))
-        .then(async (r) => {
-          scamBlockedTotal += r.scamBlocked;
-          expiredPurgedTotal += r.expiredSkipped;
-          if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
-        });
+      const customEnginesPromise = runCustomEngines(now).then(async (r) => {
+        scamBlockedTotal += r.scamBlocked;
+        expiredPurgedTotal += r.expiredSkipped;
+        if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
+      });
 
       const keys = getRuntimeApiKeys();
       const indianPortalsPromise = fetchFromIndianJobPortals(now, async (r) => {
@@ -164,7 +165,7 @@ export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
       }).then(async (fullRes) => {
         // Rescue LinkedIn via SerpApi if serverless AWS IP was rate-limited on direct LinkedIn SSR
         const liCount = fullRes.jobs.filter((j) => j.platform === 'LinkedIn').length;
-        if (process.env.VERCEL && liCount === 0 && keys.serpApiKey?.trim()) {
+        if (isVercel && liCount === 0 && keys.serpApiKey?.trim()) {
           const fallbackLi = await fetchSerpApiLinkedIn(now, keys.serpApiKey.trim());
           scamBlockedTotal += fallbackLi.scamBlocked;
           expiredPurgedTotal += fallbackLi.expiredSkipped;
@@ -208,6 +209,7 @@ export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
 
       const atsPromise = (async () => {
         for (let i = 0; i < allBoards.length; i += batchSize) {
+          if (isVercel && i > 0 && Date.now() >= atsDeadlineAt) break;
           const chunk = allBoards.slice(i, i + batchSize);
           const results = await Promise.all(chunk.map((b) => fetchSingleCareerBoard(b, now)));
           const chunkJobs: JobPosting[] = [];
@@ -220,7 +222,16 @@ export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
         }
       })();
 
-      await Promise.all([portalPromise, customEnginesPromise, apiPromise, atsPromise, indianPortalsPromise]);
+      const allWaves = Promise.allSettled([portalPromise, customEnginesPromise, apiPromise, atsPromise, indianPortalsPromise]);
+      if (isVercel) {
+        // Seal cleanly inside ~7.6s on Vercel so Hobby 10s & Pro 30s functions never hang or timeout
+        await Promise.race([
+          allWaves,
+          new Promise<void>((resolve) => setTimeout(resolve, 7600)),
+        ]);
+      } else {
+        await allWaves;
+      }
 
       state = {
         ...state,
@@ -270,8 +281,8 @@ export async function getCrawlerSnapshot(): Promise<{
   const needsFreshCrawl = !initialized || (process.env.VERCEL && currentNow - state.lastCrawlAt >= CRAWL_INTERVAL_MS);
   if (needsFreshCrawl) {
     const crawl = runCrawlCycle();
-    // On Vercel serverless, wait up to 20s so all parallel engines ingest cleanly before response freeze
-    const waitMs = process.env.VERCEL ? 20000 : 2500;
+    // On Vercel serverless, wait up to 8.2s (crawl seals at 7.6s) so cold start never hits 10s Hobby timeout
+    const waitMs = process.env.VERCEL ? 8200 : 2500;
     if (jobStore.size === 0 || process.env.VERCEL) {
       await Promise.race([
         crawl,

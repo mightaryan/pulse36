@@ -119,7 +119,7 @@ async function fetchRemoteOK(now: number): Promise<ProviderResult> {
   let scamBlocked = 0;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 4500 : 7000);
 
   try {
     const res = await fetch('https://remoteok.com/api', {
@@ -203,7 +203,7 @@ async function fetchWeWorkRemotely(now: number): Promise<ProviderResult> {
   let scamBlocked = 0;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 4500 : 7000);
 
   try {
     const res = await fetch('https://weworkremotely.com/remote-jobs.rss', {
@@ -291,7 +291,7 @@ async function fetchRemotive(now: number): Promise<ProviderResult> {
   let scamBlocked = 0;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 4500 : 7000);
 
   try {
     const res = await fetch('https://remotive.com/api/remote-jobs?limit=80', {
@@ -371,13 +371,13 @@ async function fetchHimalayas(now: number): Promise<ProviderResult> {
   let scamBlocked = 0;
 
   try {
-    const offsets = [0, 20, 40, 60, 80];
+    const offsets = [0, 100];
     const pages = await Promise.all(
       offsets.map(async (offset) => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5500);
+        const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 4000 : 5500);
         try {
-          const res = await fetch(`https://himalayas.app/jobs/api?limit=20&offset=${offset}`, {
+          const res = await fetch(`https://himalayas.app/jobs/api?limit=100&offset=${offset}`, {
             headers: { 'User-Agent': 'Pulse36-Crawler/1.0' },
             signal: controller.signal,
           });
@@ -565,7 +565,7 @@ async function fetchArbeitnow(now: number): Promise<ProviderResult> {
   let scamBlocked = 0;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 4500 : 7000);
 
   try {
     const res = await fetch('https://www.arbeitnow.com/api/job-board-api', {

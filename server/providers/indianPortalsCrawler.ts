@@ -54,7 +54,7 @@ function parseRelativeTimeMs(text: string, now: number): number | null {
 
 async function fetchShineDetail(url: string): Promise<{ postedAt?: number; description?: string; location?: string } | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 2000 : 5000);
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0' },
@@ -113,16 +113,17 @@ async function fetchShineJobs(
   const candidates: Candidate[] = [];
   const seenUrls = new Set<string>();
   const targetFeeds = isServerless ? SHINE_FEEDS.slice(0, 4) : SHINE_FEEDS;
-  const pauseMs = isServerless ? 350 : 650;
+  const pauseMs = isServerless ? 100 : 650;
+  const feedBatchSize = isServerless ? 4 : 2;
 
-  // Polite batched requests (2 at a time) so Shine never trips 403 burst throttling
-  for (let i = 0; i < targetFeeds.length; i += 2) {
+  // Polite batched requests so Shine never trips 403 burst throttling
+  for (let i = 0; i < targetFeeds.length; i += feedBatchSize) {
     if (i > 0) await sleep(pauseMs);
-    const batch = targetFeeds.slice(i, i + 2);
+    const batch = targetFeeds.slice(i, i + feedBatchSize);
     await Promise.all(
       batch.map(async ({ url: feedUrl, canonicalCity }) => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), isServerless ? 3500 : 6000);
+        const timer = setTimeout(() => controller.abort(), isServerless ? 3200 : 6000);
         try {
           const res = await fetch(feedUrl, {
             headers: {
@@ -178,8 +179,8 @@ async function fetchShineJobs(
   }
 
   // Fetch full JD & exact ISO datePosted in tight batches so serverless returns quickly
-  const detailCap = isServerless ? 6 : 16;
-  const batchSize = isServerless ? 6 : 4;
+  const detailCap = isServerless ? 4 : 16;
+  const batchSize = isServerless ? 4 : 4;
   for (let i = 0; i < Math.min(candidates.length, detailCap); i += batchSize) {
     const chunk = candidates.slice(i, i + batchSize);
     const details = await Promise.all(chunk.map((c) => fetchShineDetail(c.url)));
@@ -247,7 +248,7 @@ async function fetchShineJobs(
 
 async function fetchLinkedInDetail(url: string): Promise<string | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 1800 : 5000);
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0' },
@@ -266,6 +267,67 @@ async function fetchLinkedInDetail(url: string): Promise<string | null> {
 
 let linkedInCityOffset = 0;
 
+function extractLinkedInCardsFromHtml(
+  html: string,
+  canonicalCity: string,
+  now: number,
+  seenUrls: Set<string>
+) {
+  const titles = [...html.matchAll(/class="base-search-card__title"[^>]*>([\s\S]*?)<\/h3>/gi)].map((m) => stripHtml(m[1]));
+  const companies = [...html.matchAll(/class="base-search-card__subtitle"[^>]*>([\s\S]*?)<\/h4>/gi)].map((m) => stripHtml(m[1]));
+  const locs = [...html.matchAll(/class="job-search-card__location"[^>]*>([\s\S]*?)<\/span>/gi)].map((m) => stripHtml(m[1]));
+  const times = [...html.matchAll(/<time[^>]+datetime="([^"]+)"[^>]*>([\s\S]*?)<\/time>/gi)];
+  const links = [...html.matchAll(/href="(https:\/\/(?:in|www)\.linkedin\.com\/jobs\/view\/[^"?]+)/gi)].map((m) => m[1]);
+
+  const candidates: Array<{
+    title: string;
+    company: string;
+    city: string;
+    rawLocation: string;
+    postedAt: number;
+    applyUrl: string;
+    settled: NonNullable<ReturnType<typeof matchSettledCompany>>;
+  }> = [];
+  let expiredSkipped = 0;
+
+  const count = Math.min(titles.length, companies.length, links.length);
+  for (let i = 0; i < count; i += 1) {
+    const title = titles[i];
+    const company = companies[i];
+    const applyUrl = links[i];
+    const rawLoc = locs[i] || `${canonicalCity}, India`;
+
+    const settled = matchSettledCompany(company);
+    if (!settled) continue;
+    if (seenUrls.has(applyUrl)) continue;
+
+    const timeLabel = times[i] ? stripHtml(times[i][2]) : '';
+    const dateIso = times[i]?.[1];
+    const postedAt =
+      parseRelativeTimeMs(timeLabel, now) ||
+      (dateIso && Number.isFinite(Date.parse(dateIso)) ? Date.parse(dateIso) : null);
+
+    if (!postedAt || now - postedAt > THIRTY_SIX_HOURS_MS) {
+      expiredSkipped += 1;
+      continue;
+    }
+
+    const matchedCity = matchIndianCity(rawLoc) || canonicalCity;
+    seenUrls.add(applyUrl);
+    candidates.push({
+      title,
+      company: settled.name,
+      city: matchedCity,
+      rawLocation: rawLoc,
+      postedAt,
+      applyUrl,
+      settled,
+    });
+  }
+
+  return { candidates, expiredSkipped };
+}
+
 async function fetchLinkedInJobs(
   now: number,
   onBatch?: (batch: ProviderResult) => Promise<void> | void
@@ -279,98 +341,48 @@ async function fetchLinkedInJobs(
   const offset = linkedInCityOffset % LINKEDIN_CITIES.length;
   linkedInCityOffset += 2;
   const rotatedCities = [...LINKEDIN_CITIES.slice(offset), ...LINKEDIN_CITIES.slice(0, offset)];
-  const activeSlice = isServerless ? rotatedCities.slice(0, 5) : rotatedCities;
-  const orderedCities = [{ slug: 'india', canonicalCity: 'Remote (India)' }, ...activeSlice];
-  const cityDelayMs = isServerless ? 400 : 1400;
-  const fetchTimeoutMs = isServerless ? 3800 : 6000;
+  const activeSlice = isServerless ? rotatedCities.slice(0, 3) : rotatedCities;
+  const orderedHubs: Array<{ url: string; canonicalCity: string }> = [
+    { url: 'https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600', canonicalCity: 'Remote (India)' },
+    ...activeSlice.map((c) => ({
+      url: `https://www.linkedin.com/jobs/jobs-in-${c.slug}?f_TPR=r129600`,
+      canonicalCity: c.canonicalCity,
+    })),
+  ];
 
-  let consecutive429 = 0;
+  // Run hubs in polite batches of 2 on Vercel (~2.8s total) vs sequential 1-by-1 locally
+  const waveSize = isServerless ? 2 : 1;
+  const waveDelayMs = isServerless ? 180 : 1400;
+  const fetchTimeoutMs = isServerless ? 2800 : 6000;
   let detailBudget = isServerless ? 3 : 6;
+  let primaryCardHits = 0;
 
-  for (let idx = 0; idx < orderedCities.length; idx += 1) {
-    if (idx > 0) await sleep(cityDelayMs);
-    const { slug, canonicalCity } = orderedCities[idx];
+  const processHub = async (hub: { url: string; canonicalCity: string }) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), fetchTimeoutMs);
-
     try {
-      const res = await fetch(`https://www.linkedin.com/jobs/jobs-in-${slug}?f_TPR=r129600`, {
+      const res = await fetch(hub.url, {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0' },
         signal: controller.signal,
       });
-      if (res.status === 429) {
-        clearTimeout(timer);
-        consecutive429 += 1;
-        if (consecutive429 >= 2) break;
-        await sleep(isServerless ? 900 : 2500);
-        continue;
-      }
-      consecutive429 = 0;
-      if (!res.ok) continue;
+      if (!res.ok) return;
       const html = await res.text();
+      primaryCardHits += (html.match(/base-search-card__title/g) || []).length;
 
-      const titles = [...html.matchAll(/class="base-search-card__title"[^>]*>([\s\S]*?)<\/h3>/gi)].map((m) => stripHtml(m[1]));
-      const companies = [...html.matchAll(/class="base-search-card__subtitle"[^>]*>([\s\S]*?)<\/h4>/gi)].map((m) => stripHtml(m[1]));
-      const locs = [...html.matchAll(/class="job-search-card__location"[^>]*>([\s\S]*?)<\/span>/gi)].map((m) => stripHtml(m[1]));
-      const times = [...html.matchAll(/<time[^>]+datetime="([^"]+)"[^>]*>([\s\S]*?)<\/time>/gi)];
-      const links = [...html.matchAll(/href="(https:\/\/(?:in|www)\.linkedin\.com\/jobs\/view\/[^"?]+)/gi)].map((m) => m[1]);
+      const parsed = extractLinkedInCardsFromHtml(html, hub.canonicalCity, now, seenUrls);
+      expiredSkipped += parsed.expiredSkipped;
+      if (parsed.candidates.length === 0) return;
 
-      const cityCandidates: Array<{
-        title: string;
-        company: string;
-        city: string;
-        rawLocation: string;
-        postedAt: number;
-        applyUrl: string;
-        settled: NonNullable<ReturnType<typeof matchSettledCompany>>;
-      }> = [];
-
-      const count = Math.min(titles.length, companies.length, links.length);
-      for (let i = 0; i < count; i += 1) {
-        const title = titles[i];
-        const company = companies[i];
-        const applyUrl = links[i];
-        const rawLoc = locs[i] || `${canonicalCity}, India`;
-
-        const settled = matchSettledCompany(company);
-        if (!settled) continue;
-        if (seenUrls.has(applyUrl)) continue;
-
-        const timeLabel = times[i] ? stripHtml(times[i][2]) : '';
-        const dateIso = times[i]?.[1];
-        const postedAt =
-          parseRelativeTimeMs(timeLabel, now) ||
-          (dateIso && Number.isFinite(Date.parse(dateIso)) ? Date.parse(dateIso) : null);
-
-        if (!postedAt || now - postedAt > THIRTY_SIX_HOURS_MS) {
-          expiredSkipped += 1;
-          continue;
-        }
-
-        const matchedCity = matchIndianCity(rawLoc) || canonicalCity;
-        seenUrls.add(applyUrl);
-        cityCandidates.push({
-          title,
-          company: settled.name,
-          city: matchedCity,
-          rawLocation: rawLoc,
-          postedAt,
-          applyUrl,
-          settled,
-        });
-      }
-
-      // Fetch up to detailBudget details for this wave concurrently, stream rest right away
-      const toEnrich = Math.min(detailBudget, cityCandidates.length);
-      detailBudget -= toEnrich;
+      const takeDetail = Math.min(detailBudget, parsed.candidates.length);
+      detailBudget -= takeDetail;
       const enrichedTexts =
-        toEnrich > 0
-          ? await Promise.all(cityCandidates.slice(0, toEnrich).map((c) => fetchLinkedInDetail(c.applyUrl)))
+        takeDetail > 0
+          ? await Promise.all(parsed.candidates.slice(0, takeDetail).map((c) => fetchLinkedInDetail(c.applyUrl)))
           : [];
 
       const cityJobs: JobPosting[] = [];
-      for (let i = 0; i < cityCandidates.length; i += 1) {
-        const c = cityCandidates[i];
+      for (let i = 0; i < parsed.candidates.length; i += 1) {
+        const c = parsed.candidates[i];
         const rawDesc = i < enrichedTexts.length ? enrichedTexts[i] : null;
         const description =
           rawDesc && rawDesc.length >= 80
@@ -423,6 +435,26 @@ async function fetchLinkedInJobs(
     } finally {
       clearTimeout(timer);
     }
+  };
+
+  for (let i = 0; i < orderedHubs.length; i += waveSize) {
+    if (i > 0) await sleep(waveDelayMs);
+    await Promise.all(orderedHubs.slice(i, i + waveSize).map((hub) => processHub(hub)));
+  }
+
+  // Fallback to LinkedIn public jobs-guest search API if slug pages were throttled or returned 0 cards
+  if (primaryCardHits === 0) {
+    const guestHubs = [
+      {
+        url: 'https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=software&location=India&f_TPR=r129600&start=0',
+        canonicalCity: 'Remote (India)',
+      },
+      {
+        url: 'https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=engineer&location=Bengaluru%2C%20Karnataka%2C%20India&f_TPR=r129600&start=0',
+        canonicalCity: 'Bengaluru',
+      },
+    ];
+    await Promise.all(guestHubs.map((hub) => processHub(hub)));
   }
 
   return { jobs, expiredSkipped, scamBlocked };

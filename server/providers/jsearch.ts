@@ -69,7 +69,7 @@ export async function fetchFromJSearch(
   url.searchParams.set('country', 'in');
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 16000);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 5500 : 16000);
 
   try {
     const res = await fetch(url, {

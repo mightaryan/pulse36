@@ -175,7 +175,7 @@ export async function scanLiveApplyUrl(rawUrl: string): Promise<LinkScanResult> 
   // Major portals & structured JSON ATS hosts already supply live active job postings or gate bot HEAD checks
   if (
     structure.parsed &&
-    /(?:linkedin\.com|shine\.com|naukri\.com|glassdoor\.com|glassdoor\.co\.in|indeed\.com|greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|workable\.com)$/i.test(
+    /(?:linkedin\.com|shine\.com|naukri\.com|glassdoor\.com|glassdoor\.co\.in|indeed\.com|greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|workable\.com|myworkdayjobs\.com)$/i.test(
       structure.parsed.hostname
     )
   ) {
@@ -190,7 +190,7 @@ export async function scanLiveApplyUrl(rawUrl: string): Promise<LinkScanResult> 
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 1800);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 1200 : 1800);
 
   try {
     let res = await fetch(rawUrl, {

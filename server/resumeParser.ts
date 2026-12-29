@@ -1,12 +1,42 @@
-import { createRequire } from 'node:module';
 import zlib from 'node:zlib';
 import mammoth from 'mammoth';
+import pdfjs from 'pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js';
 
 export { analyzeResumeText, scoreJobAgainstResume } from './resumeMatcher.ts';
 
-const require = createRequire(import.meta.url);
-// Import core implementation directly to avoid pdf-parse's index.js debug self-test behavior
-const pdfParse = require('pdf-parse/lib/pdf-parse.js') as (buf: Buffer) => Promise<{ text: string }>;
+/**
+ * Extracts text from a PDF buffer using pdf-parse's PDF.js core directly (CJS + ESM + serverless-safe).
+ */
+async function extractPdfTextWithPdfJs(buffer: Buffer): Promise<string> {
+  pdfjs.disableWorker = true;
+  const doc = await pdfjs.getDocument(buffer);
+  try {
+    let fullText = '';
+    for (let pageNum = 1; pageNum <= doc.numPages; pageNum += 1) {
+      const page = await doc.getPage(pageNum);
+      const textContent = await page.getTextContent({
+        normalizeWhitespace: false,
+        disableCombineTextItems: false,
+      });
+      let lastY: number | undefined;
+      let pageText = '';
+      for (const item of textContent.items) {
+        const y = Array.isArray(item.transform) ? item.transform[5] : undefined;
+        const chunk = item.str || '';
+        if (lastY === undefined || y === lastY) {
+          pageText += chunk;
+        } else {
+          pageText += `\n${chunk}`;
+        }
+        lastY = y;
+      }
+      fullText += `\n\n${pageText}`;
+    }
+    return fullText.trim();
+  } finally {
+    doc.destroy();
+  }
+}
 
 function decodePdfLiteralString(raw: string): string {
   return raw
@@ -139,9 +169,9 @@ export async function extractResumeText(
 
   if (isPdf) {
     try {
-      const parsed = await pdfParse(buffer);
-      if (parsed.text && parsed.text.trim().length >= 25) {
-        return parsed.text;
+      const text = await extractPdfTextWithPdfJs(buffer);
+      if (text && text.trim().length >= 25) {
+        return text;
       }
     } catch {
       // Fall through to resilient stream extractor below

@@ -54,7 +54,7 @@ export async function fetchSingleCareerBoard(
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 3200 : 4800);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 2600 : 4800);
 
   try {
     if (board.atsProvider === 'greenhouse' && board.atsSlug) {

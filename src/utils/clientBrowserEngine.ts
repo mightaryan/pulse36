@@ -32,8 +32,9 @@ let clientDuplicatesRemoved = 0;
 
 export function isStaticHostResponse(res: Response): boolean {
   if (res.status === 404 || res.status === 405) return true;
+  if (res.status >= 500) return false;
   const ct = (res.headers.get('content-type') || '').toLowerCase();
-  return !ct.includes('application/json');
+  return ct.includes('text/html');
 }
 
 function inferCityForIndiaOrGlobal(rawLoc: string, allowGlobalRemote = true): string | null {
