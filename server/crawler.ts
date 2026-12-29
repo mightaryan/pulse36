@@ -5,7 +5,7 @@ import { fetchSingleCareerBoard } from './providers/atsFeeds.ts';
 import { fetchFromIndianJobPortals } from './providers/indianPortalsCrawler.ts';
 import { fetchFromJSearch } from './providers/jsearch.ts';
 import { fetchAllOpenPortals } from './providers/portalCrawler.ts';
-import { fetchFromSerpApi, fetchSerpApiNaukriAndGlassdoor } from './providers/serpapi.ts';
+import { fetchFromSerpApi, fetchSerpApiLinkedIn, fetchSerpApiNaukriAndGlassdoor } from './providers/serpapi.ts';
 import { THIRTY_SIX_HOURS_MS, type ProviderResult, type RuntimeApiKeys } from './providers/types.ts';
 import type { CrawlerStatus, JobPosting } from './types.ts';
 
@@ -99,8 +99,8 @@ async function ingestJobs(candidates: JobPosting[], now: number): Promise<void> 
     toScan.push(job);
   }
 
-  // Scan apply URLs concurrently in batches of 12
-  const scanBatchSize = 12;
+  // Scan apply URLs concurrently in batches of 24
+  const scanBatchSize = 24;
   for (let i = 0; i < toScan.length; i += scanBatchSize) {
     const chunk = toScan.slice(i, i + scanBatchSize);
     await Promise.all(
@@ -139,11 +139,10 @@ export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
       purgeExpired(now);
 
       const allBoards = getLiveAtsRegistry();
-      const batchSize = 20;
+      const batchSize = process.env.VERCEL ? 60 : 45;
 
-      // Run fast portals, custom feeds, API keys, and Indian portals in parallel,
-      // ingesting each wave incrementally so jobs appear within 1-3s instead of blocking 25s
-      const portalPromise = fetchAllOpenPortals(now).then(async (r) => {
+      // Stream every wave incrementally so serverless deploys capture ALL engines before returning
+      const portalPromise = fetchAllOpenPortals(now, async (r) => {
         scamBlockedTotal += r.scamBlocked;
         expiredPurgedTotal += r.expiredSkipped;
         if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
@@ -157,44 +156,55 @@ export async function runCrawlCycle(forceBackupRefresh = false): Promise<void> {
           if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
         });
 
-      const indianPortalsPromise = fetchFromIndianJobPortals(now).then(async (r) => {
+      const keys = getRuntimeApiKeys();
+      const indianPortalsPromise = fetchFromIndianJobPortals(now, async (r) => {
         scamBlockedTotal += r.scamBlocked;
         expiredPurgedTotal += r.expiredSkipped;
         if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
+      }).then(async (fullRes) => {
+        // Rescue LinkedIn via SerpApi if serverless AWS IP was rate-limited on direct LinkedIn SSR
+        const liCount = fullRes.jobs.filter((j) => j.platform === 'LinkedIn').length;
+        if (process.env.VERCEL && liCount === 0 && keys.serpApiKey?.trim()) {
+          const fallbackLi = await fetchSerpApiLinkedIn(now, keys.serpApiKey.trim());
+          scamBlockedTotal += fallbackLi.scamBlocked;
+          expiredPurgedTotal += fallbackLi.expiredSkipped;
+          if (fallbackLi.jobs.length > 0) await ingestJobs(fallbackLi.jobs, now);
+        }
       });
 
-      const keys = getRuntimeApiKeys();
       const shouldPollBackup =
         forceBackupRefresh || lastBackupApiCrawlAt === 0 || now - lastBackupApiCrawlAt >= BACKUP_API_COOLDOWN_MS;
-      const apiTasks: Array<Promise<ProviderResult>> = [];
+      const apiTasks: Array<Promise<void>> = [];
       if (shouldPollBackup) {
         const targetCity = BACKUP_HUBS[backupHubCursor % BACKUP_HUBS.length];
         backupHubCursor += 1;
+
+        const streamApi = (p: Promise<ProviderResult>) =>
+          p.then(async (r) => {
+            scamBlockedTotal += r.scamBlocked;
+            expiredPurgedTotal += r.expiredSkipped;
+            if (r.jobs.length > 0) await ingestJobs(r.jobs, now);
+          });
+
         if (keys.rapidApiKey?.trim()) {
-          apiTasks.push(fetchFromJSearch({ city: targetCity, query: '', now }, keys.rapidApiKey.trim()));
+          apiTasks.push(streamApi(fetchFromJSearch({ city: targetCity, query: '', now }, keys.rapidApiKey.trim())));
         }
         if (keys.serpApiKey?.trim()) {
           const sKey = keys.serpApiKey.trim();
-          apiTasks.push(fetchFromSerpApi({ city: targetCity, query: '', now }, sKey));
-          apiTasks.push(fetchSerpApiNaukriAndGlassdoor(now, sKey));
+          apiTasks.push(streamApi(fetchFromSerpApi({ city: targetCity, query: '', now }, sKey)));
+          apiTasks.push(streamApi(fetchSerpApiNaukriAndGlassdoor(now, sKey)));
         }
         if (keys.adzunaAppId?.trim() && keys.adzunaAppKey?.trim()) {
-          apiTasks.push(fetchFromAdzuna({ city: targetCity, query: '', now }, keys.adzunaAppId.trim(), keys.adzunaAppKey.trim()));
+          apiTasks.push(
+            streamApi(fetchFromAdzuna({ city: targetCity, query: '', now }, keys.adzunaAppId.trim(), keys.adzunaAppKey.trim()))
+          );
         }
         if (apiTasks.length > 0) {
           lastBackupApiCrawlAt = now;
         }
       }
 
-      const apiPromise = Promise.all(apiTasks).then(async (results) => {
-        const batch: JobPosting[] = [];
-        for (const r of results) {
-          batch.push(...r.jobs);
-          scamBlockedTotal += r.scamBlocked;
-          expiredPurgedTotal += r.expiredSkipped;
-        }
-        if (batch.length > 0) await ingestJobs(batch, now);
-      });
+      const apiPromise = Promise.all(apiTasks);
 
       const atsPromise = (async () => {
         for (let i = 0; i < allBoards.length; i += batchSize) {
@@ -260,9 +270,9 @@ export async function getCrawlerSnapshot(): Promise<{
   const needsFreshCrawl = !initialized || (process.env.VERCEL && currentNow - state.lastCrawlAt >= CRAWL_INTERVAL_MS);
   if (needsFreshCrawl) {
     const crawl = runCrawlCycle();
-    // Wait longer on cold serverless invocations so initial wave returns populated jobs immediately
-    const waitMs = process.env.VERCEL ? 8500 : 2500;
-    if (jobStore.size === 0) {
+    // On Vercel serverless, wait up to 20s so all parallel engines ingest cleanly before response freeze
+    const waitMs = process.env.VERCEL ? 20000 : 2500;
+    if (jobStore.size === 0 || process.env.VERCEL) {
       await Promise.race([
         crawl,
         new Promise<void>((resolve) => setTimeout(resolve, waitMs)),

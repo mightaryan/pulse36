@@ -131,8 +131,7 @@ textarea {
 
 /* Sleek Porcelain Floating Header */
 .top-header {
-  position: sticky;
-  top: 10px;
+  position: static;
   z-index: 30;
   display: flex;
   align-items: center;
@@ -467,13 +466,43 @@ textarea {
 /* Resume active clay banner */
 .resume-strip {
   border-radius: var(--radius-lg);
-  padding: 11px 16px;
+  padding: 12px 16px;
   margin-bottom: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.resume-main {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.resume-headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.resume-file-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.resume-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 /* 30-second Auto-Advancing Luxury Porcelain Spotlight */

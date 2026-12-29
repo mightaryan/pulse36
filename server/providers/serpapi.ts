@@ -418,6 +418,100 @@ function parseGlassdoorOrganicResult(
 }
 
 /**
+ * Serverless fallback when datacenter IPs (e.g. Vercel AWS) are rate-limited from reading LinkedIn SSR directly.
+ */
+export async function fetchSerpApiLinkedIn(now: number, apiKey: string): Promise<ProviderResult> {
+  const u = new URL('https://serpapi.com/search.json');
+  u.searchParams.set('engine', 'google');
+  u.searchParams.set(
+    'q',
+    'site:in.linkedin.com/jobs/view (infosys OR tcs OR wipro OR accenture OR cognizant OR capgemini OR hcl OR ibm OR oracle OR deloitte OR amazon OR microsoft OR qualcomm OR zensar)'
+  );
+  u.searchParams.set('tbs', 'qdr:d');
+  u.searchParams.set('num', '20');
+  u.searchParams.set('gl', 'in');
+  u.searchParams.set('hl', 'en');
+  u.searchParams.set('api_key', apiKey);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 14000);
+  const jobs: JobPosting[] = [];
+  let expiredSkipped = 0;
+  let scamBlocked = 0;
+
+  try {
+    const res = await fetch(u, { signal: controller.signal });
+    if (!res.ok) return { jobs, scamBlocked, expiredSkipped };
+    const data = (await res.json()) as {
+      organic_results?: Array<{ title?: string; link?: string; snippet?: string; date?: string }>;
+    };
+
+    for (const row of data.organic_results || []) {
+      const applyUrl = (row.link || '').split('?')[0].trim();
+      if (!/linkedin\.com\/jobs\/view\//i.test(applyUrl) || !checkUrlStructure(applyUrl).isDirectPost) continue;
+
+      const postedAt = parseRelativePostedTime(row.date, now);
+      if (!postedAt || now - postedAt > THIRTY_SIX_HOURS_MS) {
+        expiredSkipped += 1;
+        continue;
+      }
+
+      const rawTitle = stripDiacritics((row.title || '').replace(/\s*\|\s*LinkedIn.*$/i, '').trim());
+      const snippet = stripDiacritics((row.snippet || '').trim());
+      const m = rawTitle.match(/^(.+?)\s+hiring\s+(.+?)(?:\s+in\s+([^|\-]+))?$/i);
+      if (!m) continue;
+
+      const settled = matchSettledCompany(m[1].trim());
+      if (!settled) continue;
+
+      const cleanTitle = m[2].trim();
+      const matchedCity = matchIndianCity(`${m[3] || ''} ${snippet}`) || 'Remote (India)';
+      const description = `${cleanTitle} at ${settled.name} (${matchedCity}). Official LinkedIn India listing posted ${row.date || 'within 24 hours'}.\n\n${snippet}`;
+
+      const authenticity = verifyJobAuthenticity({
+        title: cleanTitle,
+        company: settled.name,
+        description,
+        applyUrl,
+        platform: 'LinkedIn',
+        companyDomain: settled.domain,
+      });
+      if (!authenticity.verified) {
+        scamBlocked += 1;
+        continue;
+      }
+
+      jobs.push({
+        id: `serp-li:${applyUrl}`,
+        title: cleanTitle,
+        company: settled.name,
+        companyDomain: settled.domain,
+        companyCategory: settled.category,
+        careerPageUrl: settled.careerUrl,
+        city: matchedCity,
+        rawLocation: `${matchedCity}, India`,
+        department: classifyDepartment(cleanTitle, description),
+        platform: 'LinkedIn',
+        applyUrl,
+        description,
+        employmentType: 'Full-time',
+        postedAt,
+        expiresAt: postedAt + THIRTY_SIX_HOURS_MS,
+        sourceKind: 'live-api',
+        authenticity,
+        skills: extractSkillsFromText(`${cleanTitle}\n${description}`),
+      });
+    }
+  } catch {
+    // Non-fatal
+  } finally {
+    clearTimeout(timer);
+  }
+
+  return { jobs, scamBlocked, expiredSkipped };
+}
+
+/**
  * Queries SerpApi Google Search (tbs=qdr:d = past 24h) for direct Naukri.com and Glassdoor India
  * job postings from settled companies, bypassing direct-scrape 403/private API walls cleanly.
  */

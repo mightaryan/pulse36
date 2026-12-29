@@ -92,7 +92,11 @@ async function fetchShineDetail(url: string): Promise<{ postedAt?: number; descr
   }
 }
 
-async function fetchShineJobs(now: number): Promise<ProviderResult> {
+async function fetchShineJobs(
+  now: number,
+  onBatch?: (batch: ProviderResult) => Promise<void> | void
+): Promise<ProviderResult> {
+  const isServerless = Boolean(process.env.VERCEL);
   const jobs: JobPosting[] = [];
   let expiredSkipped = 0;
   let scamBlocked = 0;
@@ -108,15 +112,17 @@ async function fetchShineJobs(now: number): Promise<ProviderResult> {
 
   const candidates: Candidate[] = [];
   const seenUrls = new Set<string>();
+  const targetFeeds = isServerless ? SHINE_FEEDS.slice(0, 4) : SHINE_FEEDS;
+  const pauseMs = isServerless ? 350 : 650;
 
   // Polite batched requests (2 at a time) so Shine never trips 403 burst throttling
-  for (let i = 0; i < SHINE_FEEDS.length; i += 2) {
-    if (i > 0) await sleep(650);
-    const batch = SHINE_FEEDS.slice(i, i + 2);
+  for (let i = 0; i < targetFeeds.length; i += 2) {
+    if (i > 0) await sleep(pauseMs);
+    const batch = targetFeeds.slice(i, i + 2);
     await Promise.all(
       batch.map(async ({ url: feedUrl, canonicalCity }) => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 6500);
+        const timer = setTimeout(() => controller.abort(), isServerless ? 3500 : 6000);
         try {
           const res = await fetch(feedUrl, {
             headers: {
@@ -171,11 +177,13 @@ async function fetchShineJobs(now: number): Promise<ProviderResult> {
     );
   }
 
-  // Fetch full JD & exact ISO datePosted for settled-company candidates (batches of 4)
-  const batchSize = 4;
-  for (let i = 0; i < Math.min(candidates.length, 24); i += batchSize) {
+  // Fetch full JD & exact ISO datePosted in tight batches so serverless returns quickly
+  const detailCap = isServerless ? 6 : 16;
+  const batchSize = isServerless ? 6 : 4;
+  for (let i = 0; i < Math.min(candidates.length, detailCap); i += batchSize) {
     const chunk = candidates.slice(i, i + batchSize);
     const details = await Promise.all(chunk.map((c) => fetchShineDetail(c.url)));
+    const chunkJobs: JobPosting[] = [];
 
     for (let j = 0; j < chunk.length; j += 1) {
       const c = chunk[j];
@@ -206,7 +214,7 @@ async function fetchShineJobs(now: number): Promise<ProviderResult> {
       }
 
       const resolvedCity = (det?.location && matchIndianCity(det.location)) || c.city;
-      jobs.push({
+      const item: JobPosting = {
         id: `shine:${c.url}`,
         title: c.title,
         company: c.company,
@@ -225,7 +233,12 @@ async function fetchShineJobs(now: number): Promise<ProviderResult> {
         sourceKind: 'live-api',
         authenticity,
         skills: extractSkillsFromText(`${c.title}\n${description}`),
-      });
+      };
+      jobs.push(item);
+      chunkJobs.push(item);
+    }
+    if (onBatch && chunkJobs.length > 0) {
+      await onBatch({ jobs: chunkJobs, expiredSkipped: 0, scamBlocked: 0 });
     }
   }
 
@@ -253,35 +266,32 @@ async function fetchLinkedInDetail(url: string): Promise<string | null> {
 
 let linkedInCityOffset = 0;
 
-async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
+async function fetchLinkedInJobs(
+  now: number,
+  onBatch?: (batch: ProviderResult) => Promise<void> | void
+): Promise<ProviderResult> {
+  const isServerless = Boolean(process.env.VERCEL);
   const jobs: JobPosting[] = [];
   let expiredSkipped = 0;
   let scamBlocked = 0;
 
-  const candidates: Array<{
-    title: string;
-    company: string;
-    city: string;
-    rawLocation: string;
-    postedAt: number;
-    applyUrl: string;
-    settled: NonNullable<ReturnType<typeof matchSettledCompany>>;
-  }> = [];
   const seenUrls = new Set<string>();
-
   const offset = linkedInCityOffset % LINKEDIN_CITIES.length;
   linkedInCityOffset += 2;
   const rotatedCities = [...LINKEDIN_CITIES.slice(offset), ...LINKEDIN_CITIES.slice(0, offset)];
-  // National India feed runs first every cycle (60 multi-city cards in 1 request), followed by rotated city pages
-  const orderedCities = [{ slug: 'india', canonicalCity: 'Remote (India)' }, ...rotatedCities];
+  const activeSlice = isServerless ? rotatedCities.slice(0, 5) : rotatedCities;
+  const orderedCities = [{ slug: 'india', canonicalCity: 'Remote (India)' }, ...activeSlice];
+  const cityDelayMs = isServerless ? 400 : 1400;
+  const fetchTimeoutMs = isServerless ? 3800 : 6000;
 
-  // Polite sequential crawl with spacing & city rotation across 4h cycles
   let consecutive429 = 0;
+  let detailBudget = isServerless ? 3 : 6;
+
   for (let idx = 0; idx < orderedCities.length; idx += 1) {
-    if (idx > 0) await sleep(2200);
+    if (idx > 0) await sleep(cityDelayMs);
     const { slug, canonicalCity } = orderedCities[idx];
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6500);
+    const timer = setTimeout(() => controller.abort(), fetchTimeoutMs);
 
     try {
       const res = await fetch(`https://www.linkedin.com/jobs/jobs-in-${slug}?f_TPR=r129600`, {
@@ -292,7 +302,7 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
         clearTimeout(timer);
         consecutive429 += 1;
         if (consecutive429 >= 2) break;
-        await sleep(3200);
+        await sleep(isServerless ? 900 : 2500);
         continue;
       }
       consecutive429 = 0;
@@ -304,6 +314,16 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
       const locs = [...html.matchAll(/class="job-search-card__location"[^>]*>([\s\S]*?)<\/span>/gi)].map((m) => stripHtml(m[1]));
       const times = [...html.matchAll(/<time[^>]+datetime="([^"]+)"[^>]*>([\s\S]*?)<\/time>/gi)];
       const links = [...html.matchAll(/href="(https:\/\/(?:in|www)\.linkedin\.com\/jobs\/view\/[^"?]+)/gi)].map((m) => m[1]);
+
+      const cityCandidates: Array<{
+        title: string;
+        company: string;
+        city: string;
+        rawLocation: string;
+        postedAt: number;
+        applyUrl: string;
+        settled: NonNullable<ReturnType<typeof matchSettledCompany>>;
+      }> = [];
 
       const count = Math.min(titles.length, companies.length, links.length);
       for (let i = 0; i < count; i += 1) {
@@ -329,8 +349,7 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
 
         const matchedCity = matchIndianCity(rawLoc) || canonicalCity;
         seenUrls.add(applyUrl);
-
-        candidates.push({
+        cityCandidates.push({
           title,
           company: settled.name,
           city: matchedCity,
@@ -340,6 +359,65 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
           settled,
         });
       }
+
+      // Fetch up to detailBudget details for this wave concurrently, stream rest right away
+      const toEnrich = Math.min(detailBudget, cityCandidates.length);
+      detailBudget -= toEnrich;
+      const enrichedTexts =
+        toEnrich > 0
+          ? await Promise.all(cityCandidates.slice(0, toEnrich).map((c) => fetchLinkedInDetail(c.applyUrl)))
+          : [];
+
+      const cityJobs: JobPosting[] = [];
+      for (let i = 0; i < cityCandidates.length; i += 1) {
+        const c = cityCandidates[i];
+        const rawDesc = i < enrichedTexts.length ? enrichedTexts[i] : null;
+        const description =
+          rawDesc && rawDesc.length >= 80
+            ? rawDesc
+            : `${c.title} at ${c.company} (${c.rawLocation}). Official LinkedIn job posting opened within the last 36 hours. Click Apply to view full qualifications and submit your application directly on LinkedIn.`;
+
+        const authenticity = verifyJobAuthenticity({
+          title: c.title,
+          company: c.company,
+          description,
+          applyUrl: c.applyUrl,
+          platform: 'LinkedIn',
+          companyDomain: c.settled.domain,
+        });
+
+        if (!authenticity.verified) {
+          scamBlocked += 1;
+          continue;
+        }
+
+        const item: JobPosting = {
+          id: `li:${c.applyUrl}`,
+          title: c.title,
+          company: c.company,
+          companyDomain: c.settled.domain,
+          companyCategory: c.settled.category,
+          careerPageUrl: c.settled.careerUrl,
+          city: c.city,
+          rawLocation: c.rawLocation,
+          department: classifyDepartment(c.title, description),
+          platform: 'LinkedIn',
+          applyUrl: c.applyUrl,
+          description,
+          employmentType: 'Full-time',
+          postedAt: c.postedAt,
+          expiresAt: c.postedAt + THIRTY_SIX_HOURS_MS,
+          sourceKind: 'live-api',
+          authenticity,
+          skills: extractSkillsFromText(`${c.title}\n${description}`),
+        };
+        jobs.push(item);
+        cityJobs.push(item);
+      }
+
+      if (onBatch && cityJobs.length > 0) {
+        await onBatch({ jobs: cityJobs, expiredSkipped: 0, scamBlocked: 0 });
+      }
     } catch {
       // Non-fatal
     } finally {
@@ -347,61 +425,17 @@ async function fetchLinkedInJobs(now: number): Promise<ProviderResult> {
     }
   }
 
-  // Fetch up to 8 full JDs politely (1.2s spacing)
-  for (let i = 0; i < candidates.length; i += 1) {
-    const c = candidates[i];
-    let rawDesc: string | null = null;
-    if (i < 8) {
-      if (i > 0) await sleep(1200);
-      rawDesc = await fetchLinkedInDetail(c.applyUrl);
-    }
-
-    const description =
-      rawDesc && rawDesc.length >= 80
-        ? rawDesc
-        : `${c.title} at ${c.company} (${c.rawLocation}). Official LinkedIn job posting opened within the last 36 hours. Click Apply to view full qualifications and submit your application directly on LinkedIn.`;
-
-    const authenticity = verifyJobAuthenticity({
-      title: c.title,
-      company: c.company,
-      description,
-      applyUrl: c.applyUrl,
-      platform: 'LinkedIn',
-      companyDomain: c.settled.domain,
-    });
-
-    if (!authenticity.verified) {
-      scamBlocked += 1;
-      continue;
-    }
-
-    jobs.push({
-      id: `li:${c.applyUrl}`,
-      title: c.title,
-      company: c.company,
-      companyDomain: c.settled.domain,
-      companyCategory: c.settled.category,
-      careerPageUrl: c.settled.careerUrl,
-      city: c.city,
-      rawLocation: c.rawLocation,
-      department: classifyDepartment(c.title, description),
-      platform: 'LinkedIn',
-      applyUrl: c.applyUrl,
-      description,
-      employmentType: 'Full-time',
-      postedAt: c.postedAt,
-      expiresAt: c.postedAt + THIRTY_SIX_HOURS_MS,
-      sourceKind: 'live-api',
-      authenticity,
-      skills: extractSkillsFromText(`${c.title}\n${description}`),
-    });
-  }
-
   return { jobs, expiredSkipped, scamBlocked };
 }
 
-export async function fetchFromIndianJobPortals(now: number): Promise<ProviderResult> {
-  const [shineRes, liRes] = await Promise.all([fetchShineJobs(now), fetchLinkedInJobs(now)]);
+export async function fetchFromIndianJobPortals(
+  now: number,
+  onBatch?: (batch: ProviderResult) => Promise<void> | void
+): Promise<ProviderResult> {
+  const [shineRes, liRes] = await Promise.all([
+    fetchShineJobs(now, onBatch),
+    fetchLinkedInJobs(now, onBatch),
+  ]);
   return {
     jobs: [...shineRes.jobs, ...liRes.jobs],
     expiredSkipped: shineRes.expiredSkipped + liRes.expiredSkipped,

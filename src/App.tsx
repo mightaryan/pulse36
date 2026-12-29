@@ -647,23 +647,27 @@ export default function App() {
       {/* Active Resume Banner */}
       {resume && (
         <section className="glass-3d resume-strip" aria-label="Active resume filter">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <span className="match-badge">
-              <Sparkles size={12} /> Resume Matching On
-            </span>
-            <span style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-              {resume.fileName || 'Resume'} · {resume.extractedTitles[0] || 'Matched Profile'}
-            </span>
-            <div className="skills-row">
-              {resume.skills.slice(0, 6).map((s) => (
-                <span key={s} className="skill-chip matched">
-                  {s}
-                </span>
-              ))}
+          <div className="resume-main">
+            <div className="resume-headline">
+              <span className="match-badge">
+                <Sparkles size={12} /> Resume Matching On
+              </span>
+              <span className="resume-file-title">
+                {resume.fileName || 'Resume'} · {resume.extractedTitles[0] || 'Matched Profile'}
+              </span>
             </div>
+            {resume.skills.length > 0 && (
+              <div className="skills-row">
+                {resume.skills.slice(0, 5).map((s) => (
+                  <span key={s} className="skill-chip matched">
+                    {s}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="resume-actions">
             {resume.suggestedDepartment !== 'all' && department !== resume.suggestedDepartment && (
               <button
                 type="button"

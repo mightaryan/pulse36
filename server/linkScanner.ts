@@ -172,10 +172,10 @@ export async function scanLiveApplyUrl(rawUrl: string): Promise<LinkScanResult> 
     return cached.result;
   }
 
-  // Major portal URLs often block automated bot HEAD/GET checks via anti-bot gates
+  // Major portals & structured JSON ATS hosts already supply live active job postings or gate bot HEAD checks
   if (
     structure.parsed &&
-    /(?:linkedin\.com|shine\.com|naukri\.com|glassdoor\.com|glassdoor\.co\.in|indeed\.com)$/i.test(
+    /(?:linkedin\.com|shine\.com|naukri\.com|glassdoor\.com|glassdoor\.co\.in|indeed\.com|greenhouse\.io|lever\.co|ashbyhq\.com|smartrecruiters\.com|workable\.com)$/i.test(
       structure.parsed.hostname
     )
   ) {
@@ -190,7 +190,7 @@ export async function scanLiveApplyUrl(rawUrl: string): Promise<LinkScanResult> 
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
+  const timer = setTimeout(() => controller.abort(), 1800);
 
   try {
     let res = await fetch(rawUrl, {

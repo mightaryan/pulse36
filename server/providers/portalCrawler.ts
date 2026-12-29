@@ -639,8 +639,11 @@ async function fetchArbeitnow(now: number): Promise<ProviderResult> {
   return { jobs, expiredSkipped, scamBlocked };
 }
 
-export async function fetchAllOpenPortals(now: number): Promise<ProviderResult> {
-  const results = await Promise.all([
+export async function fetchAllOpenPortals(
+  now: number,
+  onBatch?: (batch: ProviderResult) => Promise<void> | void
+): Promise<ProviderResult> {
+  const fetchers = [
     fetchYCombinatorJobs(now),
     fetchRemoteOK(now),
     fetchWeWorkRemotely(now),
@@ -648,7 +651,17 @@ export async function fetchAllOpenPortals(now: number): Promise<ProviderResult> 
     fetchHimalayas(now),
     fetchJobicy(now),
     fetchArbeitnow(now),
-  ]);
+  ];
+
+  const results = await Promise.all(
+    fetchers.map(async (p) => {
+      const r = await p;
+      if (onBatch && (r.jobs.length > 0 || r.expiredSkipped > 0 || r.scamBlocked > 0)) {
+        await onBatch(r);
+      }
+      return r;
+    })
+  );
 
   return {
     jobs: results.flatMap((r) => r.jobs),
