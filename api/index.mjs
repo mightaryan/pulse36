@@ -2580,7 +2580,7 @@ async function fetchSingleCareerBoard(board, now) {
     return { jobs: [], scamBlocked: 0, expiredSkipped: 0 };
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 2600 : 4800);
+  const timer = setTimeout(() => controller.abort(), process.env.VERCEL ? 2900 : 4800);
   try {
     if (board.atsProvider === "greenhouse" && board.atsSlug) {
       const res = await fetch(`https://boards-api.greenhouse.io/v1/boards/${board.atsSlug}/jobs?content=true`, {
@@ -2964,7 +2964,28 @@ var LINKEDIN_CITIES = [
   { slug: "hyderabad-india", canonicalCity: "Hyderabad" },
   { slug: "mumbai-india", canonicalCity: "Mumbai" },
   { slug: "chennai-india", canonicalCity: "Chennai" },
-  { slug: "lucknow-india", canonicalCity: "Lucknow" }
+  { slug: "lucknow-india", canonicalCity: "Lucknow" },
+  { slug: "noida", canonicalCity: "Delhi NCR" },
+  { slug: "kolkata", canonicalCity: "Kolkata" },
+  { slug: "gurugram", canonicalCity: "Delhi NCR" },
+  { slug: "ahmedabad", canonicalCity: "Ahmedabad" }
+];
+var LINKEDIN_ROLE_HUBS = [
+  { slug: "software-engineer-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "business-analyst-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "devops-engineer-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "data-scientist-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "customer-support-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "qa-engineer-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "product-manager-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "finance-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "operations-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "ui-ux-designer-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "data-analyst-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "human-resources-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "marketing-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "consultant-jobs-india", canonicalCity: "Remote (India)" },
+  { slug: "sales-jobs-india", canonicalCity: "Remote (India)" }
 ];
 function parseRelativeTimeMs(text, now) {
   const lower = (text || "").toLowerCase().trim();
@@ -3027,16 +3048,16 @@ async function fetchShineJobs(now, onBatch) {
   let scamBlocked = 0;
   const candidates = [];
   const seenUrls = /* @__PURE__ */ new Set();
-  const targetFeeds = isServerless ? SHINE_FEEDS.slice(0, 4) : SHINE_FEEDS;
+  const targetFeeds = isServerless ? SHINE_FEEDS.slice(0, 2) : SHINE_FEEDS;
   const pauseMs = isServerless ? 100 : 650;
-  const feedBatchSize = isServerless ? 4 : 2;
+  const feedBatchSize = isServerless ? 2 : 2;
   for (let i = 0; i < targetFeeds.length; i += feedBatchSize) {
     if (i > 0) await sleep(pauseMs);
     const batch = targetFeeds.slice(i, i + feedBatchSize);
     await Promise.all(
       batch.map(async ({ url: feedUrl, canonicalCity }) => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), isServerless ? 3200 : 6e3);
+        const timer = setTimeout(() => controller.abort(), isServerless ? 2200 : 6e3);
         try {
           const res = await fetch(feedUrl, {
             headers: {
@@ -3204,21 +3225,42 @@ async function fetchLinkedInJobs(now, onBatch) {
   let expiredSkipped = 0;
   let scamBlocked = 0;
   const seenUrls = /* @__PURE__ */ new Set();
-  const offset = linkedInCityOffset % LINKEDIN_CITIES.length;
-  linkedInCityOffset += 2;
-  const rotatedCities = [...LINKEDIN_CITIES.slice(offset), ...LINKEDIN_CITIES.slice(0, offset)];
-  const activeSlice = isServerless ? rotatedCities.slice(0, 3) : rotatedCities;
-  const orderedHubs = [
-    { url: "https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600", canonicalCity: "Remote (India)" },
-    ...activeSlice.map((c) => ({
+  const coreRoleHubs = LINKEDIN_ROLE_HUBS.slice(0, 7);
+  const rotPool = [
+    ...LINKEDIN_ROLE_HUBS.slice(7).map((r) => ({
+      url: `https://www.linkedin.com/jobs/${r.slug}?f_TPR=r129600`,
+      canonicalCity: r.canonicalCity
+    })),
+    ...LINKEDIN_CITIES.map((c) => ({
       url: `https://www.linkedin.com/jobs/jobs-in-${c.slug}?f_TPR=r129600`,
       canonicalCity: c.canonicalCity
     }))
   ];
-  const waveSize = isServerless ? 2 : 1;
-  const waveDelayMs = isServerless ? 180 : 1400;
+  const offset = linkedInCityOffset % rotPool.length;
+  linkedInCityOffset += 4;
+  const rotatedExtra = [...rotPool.slice(offset), ...rotPool.slice(0, offset)];
+  const orderedHubs = isServerless ? [
+    { url: "https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600", canonicalCity: "Remote (India)" },
+    ...coreRoleHubs.map((r) => ({
+      url: `https://www.linkedin.com/jobs/${r.slug}?f_TPR=r129600`,
+      canonicalCity: r.canonicalCity
+    })),
+    ...rotatedExtra.slice(0, 4)
+  ] : [
+    { url: "https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600", canonicalCity: "Remote (India)" },
+    ...LINKEDIN_ROLE_HUBS.map((r) => ({
+      url: `https://www.linkedin.com/jobs/${r.slug}?f_TPR=r129600`,
+      canonicalCity: r.canonicalCity
+    })),
+    ...LINKEDIN_CITIES.map((c) => ({
+      url: `https://www.linkedin.com/jobs/jobs-in-${c.slug}?f_TPR=r129600`,
+      canonicalCity: c.canonicalCity
+    }))
+  ];
+  const waveSize = isServerless ? 4 : 3;
+  const waveDelayMs = isServerless ? 160 : 450;
   const fetchTimeoutMs = isServerless ? 2800 : 6e3;
-  let detailBudget = isServerless ? 3 : 6;
+  let detailBudget = isServerless ? 0 : 8;
   let primaryCardHits = 0;
   const processHub = async (hub) => {
     const controller = new AbortController();
@@ -3357,7 +3399,7 @@ function selectApplyLink(publisher, primaryLink, options) {
 }
 async function fetchFromJSearch(params, apiKey) {
   const cityQuery = getQueryCityName(params.city);
-  const queryText = params.query?.trim() ? `${params.query.trim()} in ${cityQuery}, India` : `software engineer in ${cityQuery}, India`;
+  const queryText = params.query?.trim() ? `${params.query.trim()} in ${cityQuery}, India` : `software OR engineer OR analyst OR manager OR consultant OR finance OR marketing in ${cityQuery}, India`;
   const url = new URL("https://jsearch.p.rapidapi.com/search-v2");
   url.searchParams.set("query", queryText);
   url.searchParams.set("page", "1");
@@ -4090,7 +4132,10 @@ async function fetchFromSerpApi(params, apiKey) {
   const cityQuery = getQueryCityName(params.city);
   const url = new URL("https://serpapi.com/search.json");
   url.searchParams.set("engine", "google_jobs");
-  url.searchParams.set("q", params.query?.trim() || "software engineer");
+  url.searchParams.set(
+    "q",
+    params.query?.trim() || "software engineer OR data analyst OR product manager OR finance OR marketing OR operations OR consultant"
+  );
   url.searchParams.set("location", `${cityQuery}, India`);
   url.searchParams.set("hl", "en");
   url.searchParams.set("gl", "in");
@@ -4451,11 +4496,11 @@ async function fetchSerpApiNaukriAndGlassdoor(now, apiKey) {
   const queries = [
     {
       platform: "Naukri",
-      q: "site:naukri.com/job-listings (infosys OR tcs OR wipro OR accenture OR cognizant OR capgemini OR hcl OR ibm OR oracle OR deloitte OR amazon OR zensar OR tech mahindra OR ltimindtree OR persistent OR sonata software)"
+      q: "site:naukri.com/job-listings (infosys OR tcs OR wipro OR accenture OR cognizant OR capgemini OR hcl OR ibm OR oracle OR deloitte OR amazon OR microsoft OR zensar OR tech mahindra OR ltimindtree OR persistent OR mphasis OR coforge OR genpact OR kpmg OR pwc)"
     },
     {
       platform: "Glassdoor",
-      q: "site:glassdoor.co.in/job-listing (infosys OR tcs OR wipro OR accenture OR cognizant OR capgemini OR hcl OR qualcomm OR amazon OR microsoft OR oracle OR deloitte OR kpmg OR ey)"
+      q: "site:glassdoor.co.in/job-listing (infosys OR tcs OR wipro OR accenture OR cognizant OR capgemini OR hcl OR qualcomm OR amazon OR microsoft OR oracle OR deloitte OR kpmg OR ey OR pwc OR ibm OR cisco OR adobe OR walmart OR jpmorgan)"
     }
   ];
   const jobs = [];
@@ -4467,7 +4512,7 @@ async function fetchSerpApiNaukriAndGlassdoor(now, apiKey) {
       url.searchParams.set("engine", "google");
       url.searchParams.set("q", q);
       url.searchParams.set("tbs", "qdr:d");
-      url.searchParams.set("num", "20");
+      url.searchParams.set("num", "30");
       url.searchParams.set("gl", "in");
       url.searchParams.set("hl", "en");
       url.searchParams.set("api_key", apiKey);
@@ -4606,7 +4651,7 @@ async function runCrawlCycle(forceBackupRefresh = false) {
       const allBoards = getLiveAtsRegistry();
       const isVercel = Boolean(process.env.VERCEL);
       const batchSize = isVercel ? 115 : 45;
-      const atsDeadlineAt = now + 6600;
+      const atsDeadlineAt = now + 6800;
       const portalPromise = fetchAllOpenPortals(now, async (r) => {
         scamBlockedTotal += r.scamBlocked;
         expiredPurgedTotal += r.expiredSkipped;
@@ -4677,7 +4722,7 @@ async function runCrawlCycle(forceBackupRefresh = false) {
       if (isVercel) {
         await Promise.race([
           allWaves,
-          new Promise((resolve) => setTimeout(resolve, 7600))
+          new Promise((resolve) => setTimeout(resolve, 7800))
         ]);
       } else {
         await allWaves;
@@ -4707,7 +4752,7 @@ async function getCrawlerSnapshot() {
   const needsFreshCrawl = !initialized || process.env.VERCEL && currentNow - state.lastCrawlAt >= CRAWL_INTERVAL_MS;
   if (needsFreshCrawl) {
     const crawl = runCrawlCycle();
-    const waitMs = process.env.VERCEL ? 8200 : 2500;
+    const waitMs = process.env.VERCEL ? 8400 : 2500;
     if (jobStore.size === 0 || process.env.VERCEL) {
       await Promise.race([
         crawl,
@@ -5364,7 +5409,7 @@ function createOpenApiRouter(getActiveKeys2) {
       const includeRemote = req.query.remote !== "false";
       const query = typeof req.query.q === "string" ? req.query.q : "";
       const sortMode = req.query.sort === "latest" ? "latest" : "oldest";
-      const limit = Math.max(1, Math.min(250, Number(req.query.limit) || 100));
+      const limit = Math.max(1, Math.min(500, Number(req.query.limit) || 100));
       const data = await queryFreshJobs({
         city,
         department,
@@ -5408,7 +5453,7 @@ function createOpenApiRouter(getActiveKeys2) {
         return;
       }
       const city = typeof req.query.city === "string" && req.query.city.trim() ? req.query.city.trim() : "All India";
-      const limit = Math.max(1, Math.min(250, Number(req.query.limit) || 100));
+      const limit = Math.max(1, Math.min(500, Number(req.query.limit) || 100));
       const sortMode = req.query.sort === "latest" ? "latest" : "oldest";
       const data = await queryFreshJobs({
         city,

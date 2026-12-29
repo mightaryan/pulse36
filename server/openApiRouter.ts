@@ -82,7 +82,7 @@ export function createOpenApiRouter(getActiveKeys: () => RuntimeApiKeys) {
       const includeRemote = req.query.remote !== 'false';
       const query = typeof req.query.q === 'string' ? req.query.q : '';
       const sortMode = req.query.sort === 'latest' ? 'latest' : 'oldest';
-      const limit = Math.max(1, Math.min(250, Number(req.query.limit) || 100));
+      const limit = Math.max(1, Math.min(500, Number(req.query.limit) || 100));
 
       const data = await queryFreshJobs({
         city,
@@ -131,7 +131,7 @@ export function createOpenApiRouter(getActiveKeys: () => RuntimeApiKeys) {
       }
 
       const city = typeof req.query.city === 'string' && req.query.city.trim() ? req.query.city.trim() : 'All India';
-      const limit = Math.max(1, Math.min(250, Number(req.query.limit) || 100));
+      const limit = Math.max(1, Math.min(500, Number(req.query.limit) || 100));
       const sortMode = req.query.sort === 'latest' ? 'latest' : 'oldest';
 
       const data = await queryFreshJobs({

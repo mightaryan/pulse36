@@ -59,7 +59,7 @@ export async function fetchFromJSearch(
   const cityQuery = getQueryCityName(params.city);
   const queryText = params.query?.trim()
     ? `${params.query.trim()} in ${cityQuery}, India`
-    : `software engineer in ${cityQuery}, India`;
+    : `software OR engineer OR analyst OR manager OR consultant OR finance OR marketing in ${cityQuery}, India`;
 
   const url = new URL('https://jsearch.p.rapidapi.com/search-v2');
   url.searchParams.set('query', queryText);

@@ -81,7 +81,11 @@ export async function fetchFromSerpApi(
   const cityQuery = getQueryCityName(params.city);
   const url = new URL('https://serpapi.com/search.json');
   url.searchParams.set('engine', 'google_jobs');
-  url.searchParams.set('q', params.query?.trim() || 'software engineer');
+  url.searchParams.set(
+    'q',
+    params.query?.trim() ||
+      'software engineer OR data analyst OR product manager OR finance OR marketing OR operations OR consultant'
+  );
   url.searchParams.set('location', `${cityQuery}, India`);
   url.searchParams.set('hl', 'en');
   url.searchParams.set('gl', 'in');
@@ -519,11 +523,11 @@ export async function fetchSerpApiNaukriAndGlassdoor(now: number, apiKey: string
   const queries = [
     {
       platform: 'Naukri' as const,
-      q: 'site:naukri.com/job-listings (infosys OR tcs OR wipro OR accenture OR cognizant OR capgemini OR hcl OR ibm OR oracle OR deloitte OR amazon OR zensar OR tech mahindra OR ltimindtree OR persistent OR sonata software)',
+      q: 'site:naukri.com/job-listings (infosys OR tcs OR wipro OR accenture OR cognizant OR capgemini OR hcl OR ibm OR oracle OR deloitte OR amazon OR microsoft OR zensar OR tech mahindra OR ltimindtree OR persistent OR mphasis OR coforge OR genpact OR kpmg OR pwc)',
     },
     {
       platform: 'Glassdoor' as const,
-      q: 'site:glassdoor.co.in/job-listing (infosys OR tcs OR wipro OR accenture OR cognizant OR capgemini OR hcl OR qualcomm OR amazon OR microsoft OR oracle OR deloitte OR kpmg OR ey)',
+      q: 'site:glassdoor.co.in/job-listing (infosys OR tcs OR wipro OR accenture OR cognizant OR capgemini OR hcl OR qualcomm OR amazon OR microsoft OR oracle OR deloitte OR kpmg OR ey OR pwc OR ibm OR cisco OR adobe OR walmart OR jpmorgan)',
     },
   ];
 
@@ -537,7 +541,7 @@ export async function fetchSerpApiNaukriAndGlassdoor(now: number, apiKey: string
       url.searchParams.set('engine', 'google');
       url.searchParams.set('q', q);
       url.searchParams.set('tbs', 'qdr:d');
-      url.searchParams.set('num', '20');
+      url.searchParams.set('num', '30');
       url.searchParams.set('gl', 'in');
       url.searchParams.set('hl', 'en');
       url.searchParams.set('api_key', apiKey);

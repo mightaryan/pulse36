@@ -28,6 +28,28 @@ const LINKEDIN_CITIES: Array<{ slug: string; canonicalCity: string }> = [
   { slug: 'mumbai-india', canonicalCity: 'Mumbai' },
   { slug: 'chennai-india', canonicalCity: 'Chennai' },
   { slug: 'lucknow-india', canonicalCity: 'Lucknow' },
+  { slug: 'noida', canonicalCity: 'Delhi NCR' },
+  { slug: 'kolkata', canonicalCity: 'Kolkata' },
+  { slug: 'gurugram', canonicalCity: 'Delhi NCR' },
+  { slug: 'ahmedabad', canonicalCity: 'Ahmedabad' },
+];
+
+const LINKEDIN_ROLE_HUBS: Array<{ slug: string; canonicalCity: string }> = [
+  { slug: 'software-engineer-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'business-analyst-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'devops-engineer-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'data-scientist-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'customer-support-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'qa-engineer-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'product-manager-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'finance-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'operations-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'ui-ux-designer-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'data-analyst-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'human-resources-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'marketing-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'consultant-jobs-india', canonicalCity: 'Remote (India)' },
+  { slug: 'sales-jobs-india', canonicalCity: 'Remote (India)' },
 ];
 
 function parseRelativeTimeMs(text: string, now: number): number | null {
@@ -112,9 +134,9 @@ async function fetchShineJobs(
 
   const candidates: Candidate[] = [];
   const seenUrls = new Set<string>();
-  const targetFeeds = isServerless ? SHINE_FEEDS.slice(0, 4) : SHINE_FEEDS;
+  const targetFeeds = isServerless ? SHINE_FEEDS.slice(0, 2) : SHINE_FEEDS;
   const pauseMs = isServerless ? 100 : 650;
-  const feedBatchSize = isServerless ? 4 : 2;
+  const feedBatchSize = isServerless ? 2 : 2;
 
   // Polite batched requests so Shine never trips 403 burst throttling
   for (let i = 0; i < targetFeeds.length; i += feedBatchSize) {
@@ -123,7 +145,7 @@ async function fetchShineJobs(
     await Promise.all(
       batch.map(async ({ url: feedUrl, canonicalCity }) => {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), isServerless ? 3200 : 6000);
+        const timer = setTimeout(() => controller.abort(), isServerless ? 2200 : 6000);
         try {
           const res = await fetch(feedUrl, {
             headers: {
@@ -338,23 +360,47 @@ async function fetchLinkedInJobs(
   let scamBlocked = 0;
 
   const seenUrls = new Set<string>();
-  const offset = linkedInCityOffset % LINKEDIN_CITIES.length;
-  linkedInCityOffset += 2;
-  const rotatedCities = [...LINKEDIN_CITIES.slice(offset), ...LINKEDIN_CITIES.slice(0, offset)];
-  const activeSlice = isServerless ? rotatedCities.slice(0, 3) : rotatedCities;
-  const orderedHubs: Array<{ url: string; canonicalCity: string }> = [
-    { url: 'https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600', canonicalCity: 'Remote (India)' },
-    ...activeSlice.map((c) => ({
+  const coreRoleHubs = LINKEDIN_ROLE_HUBS.slice(0, 7);
+  const rotPool = [
+    ...LINKEDIN_ROLE_HUBS.slice(7).map((r) => ({
+      url: `https://www.linkedin.com/jobs/${r.slug}?f_TPR=r129600`,
+      canonicalCity: r.canonicalCity,
+    })),
+    ...LINKEDIN_CITIES.map((c) => ({
       url: `https://www.linkedin.com/jobs/jobs-in-${c.slug}?f_TPR=r129600`,
       canonicalCity: c.canonicalCity,
     })),
   ];
+  const offset = linkedInCityOffset % rotPool.length;
+  linkedInCityOffset += 4;
+  const rotatedExtra = [...rotPool.slice(offset), ...rotPool.slice(0, offset)];
 
-  // Run hubs in polite batches of 2 on Vercel (~2.8s total) vs sequential 1-by-1 locally
-  const waveSize = isServerless ? 2 : 1;
-  const waveDelayMs = isServerless ? 180 : 1400;
+  const orderedHubs: Array<{ url: string; canonicalCity: string }> = isServerless
+    ? [
+        { url: 'https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600', canonicalCity: 'Remote (India)' },
+        ...coreRoleHubs.map((r) => ({
+          url: `https://www.linkedin.com/jobs/${r.slug}?f_TPR=r129600`,
+          canonicalCity: r.canonicalCity,
+        })),
+        ...rotatedExtra.slice(0, 4),
+      ]
+    : [
+        { url: 'https://www.linkedin.com/jobs/jobs-in-india?f_TPR=r129600', canonicalCity: 'Remote (India)' },
+        ...LINKEDIN_ROLE_HUBS.map((r) => ({
+          url: `https://www.linkedin.com/jobs/${r.slug}?f_TPR=r129600`,
+          canonicalCity: r.canonicalCity,
+        })),
+        ...LINKEDIN_CITIES.map((c) => ({
+          url: `https://www.linkedin.com/jobs/jobs-in-${c.slug}?f_TPR=r129600`,
+          canonicalCity: c.canonicalCity,
+        })),
+      ];
+
+  // Vercel: 3 fast waves of 4 (~4.2s total, zero detail blocking). Local: polite waves of 3 across all 27 hubs.
+  const waveSize = isServerless ? 4 : 3;
+  const waveDelayMs = isServerless ? 160 : 450;
   const fetchTimeoutMs = isServerless ? 2800 : 6000;
-  let detailBudget = isServerless ? 3 : 6;
+  let detailBudget = isServerless ? 0 : 8;
   let primaryCardHits = 0;
 
   const processHub = async (hub: { url: string; canonicalCity: string }) => {
