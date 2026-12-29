@@ -1,13 +1,14 @@
 import zlib from 'node:zlib';
 import mammoth from 'mammoth';
-import pdfjs from 'pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js';
 
 export { analyzeResumeText, scoreJobAgainstResume } from './resumeMatcher.ts';
 
 /**
- * Extracts text from a PDF buffer using pdf-parse's PDF.js core directly (CJS + ESM + serverless-safe).
+ * Lazy-loads pdf-parse's PDF.js core inside PDF parsing so module startup never fails in serverless ESM/CJS.
  */
 async function extractPdfTextWithPdfJs(buffer: Buffer): Promise<string> {
+  const mod = await import('pdf-parse/lib/pdf.js/v1.10.100/build/pdf.js');
+  const pdfjs = mod.default ?? (mod as unknown as typeof mod.default);
   pdfjs.disableWorker = true;
   const doc = await pdfjs.getDocument(buffer);
   try {
